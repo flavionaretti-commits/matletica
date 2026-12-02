@@ -132,3 +132,37 @@ body{min-height:100dvh;overscroll-behavior:none}button,input{font:inherit}button
   .prime-number-chip{height:38px;font-size:18px}
   .prime-confirm{padding:6px 13px}
 }
+
+
+/* MATLETICA v1.9 — PIÙoMENO! */
+.pm-open{width:100%;font-size:12px}
+.pm-modal{width:min(530px,95vw);padding:16px 20px}
+.pm-modal h2{margin:2px 0;color:var(--primary);font-size:clamp(25px,6vw,40px);font-weight:950}
+.pm-modal p{margin:4px 0 12px;font-size:13px}
+.pm-mascot{height:52px;object-fit:contain}
+#pmForm{display:grid;gap:10px}
+#pmForm fieldset{margin:0;padding:0;border:0;min-width:0}
+#pmForm legend{font-size:13px;font-weight:900;margin:0 auto 6px}
+.pm-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.pm-levels{display:grid;gap:5px;text-align:left}
+#pmForm label{display:block;position:relative;cursor:pointer}
+#pmForm label input{position:absolute;opacity:0;width:1px;height:1px}
+#pmForm label span{display:grid;gap:2px;border:2px solid var(--line);border-radius:12px;background:var(--panel2);padding:8px 5px;font-weight:850;font-size:12px;min-height:44px}
+.pm-choices strong{font-size:28px;line-height:1}
+.pm-levels label span{padding:7px 12px}
+#pmForm label small{font-weight:650;font-size:11px;color:var(--muted)}
+#pmForm input:checked+span{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,var(--panel));color:var(--ink)}
+#pmForm input:focus-visible+span{outline:3px solid var(--primary);outline-offset:2px}
+.pm-preview{display:grid;gap:3px;background:var(--panel2);border-radius:12px;padding:8px;color:var(--muted)}
+.pm-preview strong{font-size:clamp(22px,6vw,32px);color:var(--ink)}
+#pmRecord{font-size:11px;font-weight:800}
+#pmForm>small{font-size:11px;color:var(--muted)}
+.pm-expression{font-size:clamp(27px,6.6vw,76px);letter-spacing:-.035em;white-space:nowrap;display:inline-block}
+.answer-form.pm-sign-mode{grid-template-columns:minmax(0,1fr) 54px 72px}
+#pmSignBtn{font-size:24px;padding:4px;min-height:44px}
+.pm-game .solly-game[src$="vittoria.png"]{animation:pm-celebrate .48s ease-out}
+.pm-game .solly-game[src$="triste.png"]{animation:pm-shake .36s ease-out}
+@keyframes pm-celebrate{0%,100%{transform:translateY(0)}45%{transform:translateY(-13px) rotate(-4deg)}}
+@keyframes pm-shake{0%,100%{transform:translateX(0)}30%{transform:translateX(-4px)}65%{transform:translateX(4px)}}
+@media(max-height:620px){.pm-mascot{height:32px}.pm-modal{padding:12px 16px}.pm-expression{font-size:clamp(25px,8vh,64px)}#pmForm{gap:7px}}
+@media(prefers-reduced-motion:reduce){.pm-game .solly-game{animation:none!important}}

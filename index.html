@@ -84,6 +84,7 @@
         <div id="answerArea" class="answer-area">
           <form id="answerForm" class="answer-form" autocomplete="off">
             <input id="answerInput" type="text" inputmode="decimal" enterkeyhint="done" aria-label="Risposta" placeholder="Scrivi la risposta" autocomplete="off">
+            <button id="pmSignBtn" class="secondary-btn hidden" type="button" aria-label="Cambia segno della risposta">±</button>
             <button class="primary-btn" type="submit">OK</button>
           </form>
           <div id="oralControls" class="oral-controls hidden">
@@ -167,6 +168,30 @@
     </div>
   </div>
 
+  <div id="pmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
+    <div class="modal pm-modal">
+      <button id="closePmBtn" class="modal-close" type="button" aria-label="Chiudi">×</button>
+      <img class="pm-mascot" src="assets/solly/normal.png" alt="Solly">
+      <h2 id="pmTitle">PIÙoMENO!</h2>
+      <p>La palestra mentale delle addizioni e sottrazioni</p>
+      <form id="pmForm">
+        <fieldset><legend>Scegli le operazioni</legend><div class="pm-choices">
+          <label><input type="radio" name="pmMode" value="plus"><span><strong>+</strong>Somme</span></label>
+          <label><input type="radio" name="pmMode" value="minus"><span><strong>−</strong>Sottrazioni</span></label>
+          <label><input type="radio" name="pmMode" value="mix" checked><span><strong>±</strong>Entrambe</span></label>
+        </div></fieldset>
+        <fieldset><legend>Scegli il livello</legend><div class="pm-levels">
+          <label><input type="radio" name="pmLevel" value="1" checked><span><strong>L1 · Facile</strong><small>Numeri di 1 o 2 cifre</small></span></label>
+          <label><input type="radio" name="pmLevel" value="2"><span><strong>L2 · Medio</strong><small>Numeri di 2 o 3 cifre</small></span></label>
+          <label><input type="radio" name="pmLevel" value="3"><span><strong>L3 · Numeri relativi</strong><small>Da −99 a +99, anche risultati negativi</small></span></label>
+        </div></fieldset>
+        <div class="pm-preview"><small>Esempio di quesito</small><strong id="pmPreview">36 + 9</strong><span id="pmRecord"></span></div>
+        <button class="primary-btn wide" type="submit">ENTRA IN PISTA!</button>
+        <small>10 operazioni a tempo</small>
+      </form>
+    </div>
+  </div>
+
   <div id="resultModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
     <div class="modal result-modal">
       <img id="resultMascot" src="assets/solly/vittoria.png" alt="Solly" class="result-mascot">
@@ -200,7 +225,8 @@
       <div class="info-box"><strong>Numeri primi</strong><br>In ogni schermata seleziona tutti e soli i numeri primi. I tre livelli aumentano il numero di elementi e arrivano progressivamente fino a 37.</div>
       <p class="credits">Ideazione, prove e progetti Scratch originali: <strong>Flavio Naretti</strong>.<br>Trasposizione e sviluppo PWA realizzati con ChatGPT / OpenAI.</p>
       <div class="info-box"><strong>Riordino delle sezioni</strong><br>Tieni premuta una scheda nella Home e scegli davanti a quale sezione inserirla. L’ordine resta memorizzato su questo dispositivo.</div>
-      <p class="version">MATLETICA v1.8</p>
+      <div class="info-box"><strong>PIÙoMENO!</strong><br>Somme, sottrazioni o entrambe, su tre livelli, fino ai numeri relativi. I record delle nove combinazioni sono separati.</div>
+      <p class="version">MATLETICA v1.9</p>
     </div>
   </div>
 

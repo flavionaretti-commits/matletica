@@ -5,7 +5,14 @@ const $=s=>document.querySelector(s);
 const STORAGE_KEY='matletica.state.v1';
 const TOTAL_QUESTIONS=10;
 
+const PM_MODES={plus:'Somme',minus:'Sottrazioni',mix:'Entrambe'};
+const PM_LEVELS=[
+  {number:1,description:'Numeri di 1 o 2 cifre',thresholds:[4,8,14],warningWaits:[3,4,2]},
+  {number:2,description:'Numeri di 2 o 3 cifre',thresholds:[9,17,27],warningWaits:[7,9,2]},
+  {number:3,description:'Numeri relativi',thresholds:[7,13,21],warningWaits:[5,7,2]}
+];
 const DISCIPLINES={
+  plusMinus:{title:'PIÙoMENO!',icon:'±',sub:'Addizioni e sottrazioni',color:'#168f80',levels:Object.keys(PM_MODES).flatMap(mode=>PM_LEVELS.map(lv=>({...lv,mode,label:`${PM_MODES[mode]} · L${lv.number}`,recordKey:`${mode}_L${lv.number}`,speedPenalties:[0,1,3]})))},
   sums:{title:'Somme',icon:'+',sub:'Addizioni a mente',color:'#1f9d75',levels:[
     {label:'Livello 1',range:[0,10],thresholds:[2,4,7],warningWaits:[2,3,2],speedPenalties:[0,1,3]},
     {label:'Livello 2',range:[0,50],thresholds:[2,4,7],warningWaits:[2,3,2],speedPenalties:[0,1,3]},
@@ -87,6 +94,7 @@ const els={
   resultTimeLabel:$('#resultTimeLabel'),resultAvgLabel:$('#resultAvgLabel'),resultSpeedLabel:$('#resultSpeedLabel'),resultRecordLabel:$('#resultRecordLabel'),
   criteriaModal:$('#criteriaModal'),closeCriteriaBtn:$('#closeCriteriaBtn'),
   primeModal:$('#primeModal'),closePrimeBtn:$('#closePrimeBtn'),
+  pmModal:$('#pmModal'),pmForm:$('#pmForm'),pmPreview:$('#pmPreview'),pmRecord:$('#pmRecord'),closePmBtn:$('#closePmBtn'),pmSignBtn:$('#pmSignBtn'),
   infoModal:$('#infoModal'),closeInfoBtn:$('#closeInfoBtn'),
   reorderModal:$('#reorderModal'),reorderTitle:$('#reorderTitle'),reorderText:$('#reorderText'),reorderOptions:$('#reorderOptions'),reorderEndBtn:$('#reorderEndBtn'),closeReorderBtn:$('#closeReorderBtn')
 };
@@ -170,6 +178,31 @@ function shuffled(arr){
   for(let i=a.length-1;i>0;i--){const j=randInt(0,i);[a[i],a[j]]=[a[j],a[i]]}
   return a;
 }
+function pmQuestion(lv,op,signs=[1,1],special=''){
+  const relative=lv.number===3;
+  const natural=()=>lv.number===1?(Math.random()<.5?randInt(1,9):randInt(10,99)):(Math.random()<.5?randInt(10,99):randInt(100,999));
+  let a=relative?signs[0]*randInt(1,99):natural(), b=relative?signs[1]*randInt(1,99):natural();
+  if(relative&&special==='zero'){if(Math.random()<.5)a=0;else b=0}
+  if(relative&&special==='opposites')b=-a;
+  if(!relative&&op==='minus'&&a<b)[a,b]=[b,a];
+  const format=n=>relative?(n===0?'(0)':n<0?'(−'+Math.abs(n)+')':'(+'+n+')'):String(n);
+  const voice=n=>relative?(n===0?'zero':n<0?'negativo '+Math.abs(n):'positivo '+n):String(n);
+  const symbol=op==='plus'?'+':'−',answer=op==='plus'?a+b:a-b;
+  return {html:`<span class="pm-expression">${format(a)} ${symbol} ${format(b)}</span>`,speak:`${voice(a)}, ${op==='plus'?'più':'meno'}, ${voice(b)}`,answer,correctText:String(answer),hint:relative?'Calcola con i numeri relativi':'Calcola a mente',plusMinus:true,relative,a,b,op};
+}
+function buildPlusMinusPlan(lv){
+  const operations=lv.mode==='mix'?['plus','minus']:[lv.mode],questions=[];
+  for(const op of operations){
+    const count=TOTAL_QUESTIONS/operations.length;
+    if(lv.number!==3){for(let i=0;i<count;i++)questions.push(pmQuestion(lv,op));continue}
+    const signs=[[1,1],[1,-1],[-1,1],[-1,-1]];
+    const regular=count===10?[...signs,...signs]:signs;
+    for(const pair of regular)questions.push(pmQuestion(lv,op,pair));
+    if(count===10||op==='minus')questions.push(pmQuestion(lv,op,pick(signs),'zero'));
+    if(count===10||op==='plus')questions.push(pmQuestion(lv,op,pick(signs),'opposites'));
+  }
+  return shuffled(questions);
+}
 function buildPrimeGrid(lv,index){
   const all=[];for(let n=lv.min;n<=lv.max;n++)all.push(n);
   const primes=all.filter(isPrime),composites=all.filter(n=>!isPrime(n));
@@ -223,6 +256,11 @@ function renderHome(){
     const d=DISCIPLINES[kind];
     const card=document.createElement('article');
     card.className='discipline-card';card.dataset.kind=kind;card.style.setProperty('--card-color',d.color);
+    if(kind==='plusMinus'){
+      const hasRecord=d.levels.some((_,i)=>getRecord(kind,i));
+      card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn pm-open ${hasRecord?'has-record':''}" aria-label="Configura PIÙoMENO!">SCEGLI LA PROVA</button></div>`;
+      els.grid.appendChild(card);return;
+    }
     const levels=d.levels.map((lv,i)=>{
       const r=getRecord(kind,i);
       const pointMode=kind==='divisibility'||kind==='primeRecognition';
@@ -258,6 +296,20 @@ function closeReorderModal(){
   els.reorderModal.classList.add('hidden');
   reorderSourceKind=null;
 }
+function pmSelection(){
+  const mode=els.pmForm.querySelector('input[name="pmMode"]:checked').value;
+  const number=Number(els.pmForm.querySelector('input[name="pmLevel"]:checked').value);
+  return DISCIPLINES.plusMinus.levels.findIndex(lv=>lv.mode===mode&&lv.number===number);
+}
+function refreshPmSetup(){
+  const i=pmSelection(),lv=DISCIPLINES.plusMinus.levels[i];
+  const examples={plus:['27 + 8','137 + 85','(−18) + (+7)'],minus:['43 − 17','324 − 76','(−12) − (−19)'],mix:['36 + 9','247 − 89','(+8) − (+23)']};
+  els.pmPreview.textContent=examples[lv.mode][lv.number-1];
+  const r=getRecord('plusMinus',i);
+  els.pmRecord.textContent=r?`Migliore: ${r.bestScore||0}/10 · velocità ${r.bestSpeed||0}/10${r.bestTime!=null?' · '+fmtTime(r.bestTime):''}`:'Nessun record per questa prova';
+}
+function openPmModal(){refreshPmSetup();els.pmModal.classList.remove('hidden')}
+function closePmModal(){els.pmModal.classList.add('hidden')}
 function openCriteriaModal(){els.criteriaModal.classList.remove('hidden')}
 function closeCriteriaModal(){els.criteriaModal.classList.add('hidden')}
 function openPrimeModal(){els.primeModal.classList.remove('hidden')}
@@ -313,6 +365,7 @@ function setAthlete(name){
 
 function buildQuestion(kind,level){
   const lv=DISCIPLINES[kind].levels[level];
+  if(kind==='plusMinus')return game?.pmQuestions?.[game.index]||buildPlusMinusPlan(lv)[0];
   if(kind==='sums'){
     const a=randInt(...lv.range),b=randInt(...lv.range);return {html:`${a} + ${b}`,speak:`${a} più ${b}`,answer:a+b,correctText:String(a+b),hint:'Calcola a mente'};
   }
@@ -390,6 +443,12 @@ function startGame(kind,level){
   cancelPendingQuestionStart();stopQuestionClock();clearWarnings();
   const d=DISCIPLINES[kind],lv=d.levels[level];
   game={kind,level,index:0,correct:0,wrong:0,responseTimes:[],speedPenalty:0,question:null,qStart:0,locked:false,oralFrozen:null,currentWarningLevel:-1,questionReady:false,divPoints:0,divFalsePos:0,divMissed:0,selectedDivisors:new Set(),primePoints:0,primeFalsePos:0,primeMissed:0,selectedPrimeNumbers:new Set()};
+  if(kind==='plusMinus')game.pmQuestions=buildPlusMinusPlan(lv);
+  const relative=kind==='plusMinus'&&lv.number===3;
+  els.gameScreen.classList.toggle('pm-game',kind==='plusMinus');
+  els.answerForm.classList.toggle('pm-sign-mode',relative);
+  els.pmSignBtn.classList.toggle('hidden',!relative);
+  els.answerInput.inputMode=kind==='plusMinus'?'numeric':'decimal';
   els.gameTitle.textContent=d.title;els.gameLevel.textContent=lv.label;
   const rec=getRecord(kind,level);
   const pointMode=kind==='divisibility'||kind==='primeRecognition';
@@ -404,6 +463,7 @@ function startGame(kind,level){
   els.visualArea.classList.add('hidden');els.visualArea.innerHTML='';
   els.solutionReveal.classList.add('hidden');els.solutionReveal.textContent='';
   els.answerForm.classList.add('hidden');els.oralControls.classList.add('hidden');
+  updateHUD();
   els.hudTime.textContent='0.0 s';
   els.feedbackLine.textContent=`${appState.currentAthlete}, concentrati e… via!`;
   const thisGame=game;
@@ -415,6 +475,7 @@ function introFor(kind,level){
   const n=appState.currentAthlete;
   const map={sums:'alleniamo le somme',tables:'ripassiamo le tabelline',multiplications:'affrontiamo le moltiplicazioni',squares:'eleviamo al quadrato',gcd:'calcoliamo il Massimo Comune Divisore',lcm:'calcoliamo il minimo comune multiplo',divisibility:'alleniamo i criteri di divisibilità',primeRecognition:'riconosciamo i numeri primi',percent:'alleniamo le percentuali',segments:'affrontiamo i problemi sui segmenti',pythagoras:'alleniamo il Teorema di Pitagora',polygonFormulas:'ripassiamo le formule dei poligoni',solidFormulas:'ripassiamo le formule dei solidi',fractionSums:'sommiamo le frazioni',fractionProducts:'moltiplichiamo le frazioni'};
   const lv=DISCIPLINES[kind].levels[level];
+  if(kind==='plusMinus')return `${n}, benvenuto a Più o Meno! ${lv.mode==='plus'?'Alleniamo le somme':lv.mode==='minus'?'Alleniamo le sottrazioni':'Alleniamo somme e sottrazioni'}. Livello ${lv.number}${lv.number===3?', numeri relativi':''}. Iniziamo!`;
   return `${n}, ${map[kind]}. Livello ${lv.number??level+1}. Iniziamo!`;
 }
 function resetMascots(){
@@ -535,6 +596,7 @@ function updateHUD(){
 }
 function parseAutomaticAnswer(raw,q){
   const s=raw.trim();if(!s)return false;
+  if(q.plusMinus){const normalized=s.replace(/−/g,'-');return /^[+-]?\d+$/.test(normalized)&&Number(normalized)===q.answer}
   if(q.segments){
     const nums=s.replace(/,/g,'.').match(/-?\d+(?:\.\d+)?/g)?.map(Number)||[];
     if(nums.length<2)return false;const a=nums.slice(0,2).sort((x,y)=>x-y);return a[0]===q.answer[0]&&a[1]===q.answer[1];
@@ -695,6 +757,7 @@ function finishPrimeRecognition(){
   els.resultNextBtn.classList.toggle('hidden',!(passed&&hasNext));
   els.resultModal.classList.remove('hidden');renderHome();
 }
+function hasNextLevel(){return game.kind==='plusMinus'?DISCIPLINES.plusMinus.levels[game.level].number<3:game.level<DISCIPLINES[game.kind].levels.length-1}
 function finishGame(){
   if(game?.kind==='divisibility'){finishDivisibility();return}
   if(game?.kind==='primeRecognition'){finishPrimeRecognition();return}
@@ -708,10 +771,10 @@ function finishGame(){
   const passed=score===10&&speed===10;
   els.resultScore.textContent=score;els.resultTime.textContent=fmtTime(total);els.resultAvg.textContent=fmtTime(avg);els.resultSpeed.textContent=`${speed}/10`;els.resultRecord.textContent=rec.bestTime!=null?fmtTime(rec.bestTime):'—';
   els.resultMascot.src=score===10?'assets/solly/vittoria.png':score>=7?'assets/solly/sorpreso.png':'assets/solly/triste.png';
-  if(passed){els.resultTitle.textContent=newRecord?'Nuovo record!':'Prova superata!';els.resultMessage.textContent='10/10 e velocità perfetta: puoi passare al livello successivo.';tone('win')}
+  if(passed){els.resultTitle.textContent=newRecord?'Nuovo record!':'Prova superata!';els.resultMessage.textContent=game.kind==='plusMinus'&&!hasNextLevel()?'10/10 e velocità perfetta: livello completato!':'10/10 e velocità perfetta: puoi passare al livello successivo.';tone('win')}
   else if(score===10){els.resultTitle.textContent='Precisione perfetta!';els.resultMessage.textContent='10/10: adesso prova a essere ancora più veloce.'}
   else{els.resultTitle.textContent='Continua ad allenarti!';els.resultMessage.textContent=`Hai totalizzato ${score}/10. Un’altra prova e si riparte.`}
-  const hasNext=game.level<DISCIPLINES[game.kind].levels.length-1;
+  const hasNext=hasNextLevel();
   els.resultNextBtn.classList.toggle('hidden',!(passed&&hasNext));
   els.resultModal.classList.remove('hidden');renderHome();
 }
@@ -756,7 +819,7 @@ function toggleTheme(){appState.theme=appState.theme==='dark'?'light':'dark';sav
 function toggleSound(){appState.sound=!appState.sound;saveState();updateSound();if(!appState.sound)speechSynthesis?.cancel?.();else tone('good')}
 async function toggleFullscreen(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch{}}
 
-els.grid.addEventListener('click',e=>{if(Date.now()<suppressLevelClickUntil)return;const c=e.target.closest('.criteria-btn');if(c){openCriteriaModal();return}const p=e.target.closest('.prime-list-btn');if(p){openPrimeModal();return}const b=e.target.closest('.level-btn');if(b)startGame(b.dataset.kind,Number(b.dataset.level))});
+els.grid.addEventListener('click',e=>{if(Date.now()<suppressLevelClickUntil)return;const pm=e.target.closest('.pm-open');if(pm){openPmModal();return}const c=e.target.closest('.criteria-btn');if(c){openCriteriaModal();return}const p=e.target.closest('.prime-list-btn');if(p){openPrimeModal();return}const b=e.target.closest('.level-btn');if(b)startGame(b.dataset.kind,Number(b.dataset.level))});
 els.grid.addEventListener('pointerdown',beginLongPress);
 els.grid.addEventListener('pointermove',trackLongPress);
 els.grid.addEventListener('pointerup',cancelLongPress);
@@ -768,6 +831,14 @@ els.reorderEndBtn.addEventListener('click',()=>moveDisciplineBefore(null));
 els.closeReorderBtn.addEventListener('click',closeReorderModal);
 els.reorderModal.addEventListener('click',e=>{if(e.target===els.reorderModal)closeReorderModal()});
 els.answerForm.addEventListener('submit',e=>{e.preventDefault();submitAutomatic()});
+els.pmForm.addEventListener('change',refreshPmSetup);
+els.pmForm.addEventListener('submit',e=>{e.preventDefault();const i=pmSelection();if(i<0)return;closePmModal();startGame('plusMinus',i)});
+els.closePmBtn.addEventListener('click',closePmModal);
+els.pmModal.addEventListener('click',e=>{if(e.target===els.pmModal)closePmModal()});
+els.pmSignBtn.addEventListener('click',()=>{
+  if(game?.kind!=='plusMinus'||!game.question?.relative||game.locked||!game.questionReady)return;
+  const v=els.answerInput.value.trim();els.answerInput.value=/^[-−]/.test(v)?v.slice(1):'-'+v.replace(/^\+/,'');els.answerInput.focus();
+});
 els.visualArea.addEventListener('click',e=>{const chip=e.target.closest('.divisor-chip');if(chip){toggleDivisorButton(chip);return}if(e.target.closest('.divisibility-confirm')){submitDivisibility();return}const prime=e.target.closest('.prime-number-chip');if(prime){togglePrimeNumber(prime);return}if(e.target.closest('.prime-confirm'))submitPrimeRecognition()});
 els.oralAnsweredBtn.addEventListener('click',oralAnswered);
 els.teacherCorrectBtn.addEventListener('click',()=>gradeCurrent(true,game?.oralFrozen??elapsed()));
@@ -789,7 +860,7 @@ els.athleteForm.addEventListener('submit',e=>{e.preventDefault();setAthlete(els.
 
 els.resultHomeBtn.addEventListener('click',()=>{els.resultModal.classList.add('hidden');showScreen('home')});
 els.resultRetryBtn.addEventListener('click',()=>{const {kind,level}=game;els.resultModal.classList.add('hidden');startGame(kind,level)});
-els.resultNextBtn.addEventListener('click',()=>{const {kind,level}=game;els.resultModal.classList.add('hidden');startGame(kind,level+1)});
+els.resultNextBtn.addEventListener('click',()=>{if(!game||!hasNextLevel())return;const {kind,level}=game;els.resultModal.classList.add('hidden');startGame(kind,level+1)});
 
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;els.installBtn.classList.remove('hidden')});
 els.installBtn.addEventListener('click',async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;els.installBtn.classList.add('hidden')});
