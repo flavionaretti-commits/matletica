@@ -12,6 +12,9 @@ const PM_LEVELS=[
   {number:3,description:'Numeri relativi',thresholds:[7,13,21],warningWaits:[5,7,2]}
 ];
 const DISCIPLINES={
+  factor:{title:'FACTOR',icon:'×ⁿ',sub:'Scomposizione in fattori primi',color:'#9b6732',oral:true,levels:[
+    {label:'Da 1 a 100',range:[1,100],thresholds:[9,17,27],warningWaits:[8,10,2],speedPenalties:[0,1,3]}
+  ]},
   plusMinus:{title:'PIÙoMENO!',icon:'±',sub:'Addizioni e sottrazioni',color:'#168f80',levels:Object.keys(PM_MODES).flatMap(mode=>PM_LEVELS.map(lv=>({...lv,mode,label:`${PM_MODES[mode]} · L${lv.number}`,recordKey:`${mode}_L${lv.number}`,speedPenalties:[0,1,3]})))},
   sums:{title:'Somme',icon:'+',sub:'Addizioni a mente',color:'#1f9d75',levels:[
     {label:'Livello 1',range:[0,10],thresholds:[2,4,7],warningWaits:[2,3,2],speedPenalties:[0,1,3]},
@@ -178,6 +181,35 @@ function shuffled(arr){
   for(let i=a.length-1;i>0;i--){const j=randInt(0,i);[a[i],a[j]]=[a[j],a[i]]}
   return a;
 }
+function primeFactorization(n){
+  const factors=[];
+  let rest=n;
+  for(let p=2;p*p<=rest;p++){
+    let exponent=0;
+    while(rest%p===0){rest/=p;exponent++}
+    if(exponent)factors.push({p,exponent});
+  }
+  if(rest>1)factors.push({p:rest,exponent:1});
+  return factors;
+}
+function factorQuestion(n){
+  const factors=primeFactorization(n),prime=factors.length===1&&factors[0].exponent===1;
+  const text=factors.map(({p,exponent})=>String(p)+(exponent>1?'^'+exponent:'')).join(' × ');
+  const expression=factors.map(({p,exponent})=>String(p)+(exponent>1?`<sup>${exponent}</sup>`:'')).join(' × ');
+  const spoken=factors.map(({p,exponent})=>String(p)+(exponent>1?' elevato alla '+exponent:'')).join(' per ');
+  const correctText=n===1?'1 non ha fattori primi.':prime?`${n} è un numero primo.`:`${n} = ${text}`;
+  const solutionHtml=n===1?'<span class="factor-equation">1</span><small>Non ha fattori primi.</small>':`<span class="factor-equation">${prime?expression:`${n} = ${expression}`}</span>${prime?'<small>È un numero primo.</small>':''}`;
+  const spokenSolution=n===1?'Uno non ha fattori primi.':prime?`${n} è un numero primo.`:`${n} uguale a ${spoken}.`;
+  return {html:`<span class="factor-number">${n}</span>`,speak:`Scomponi in fattori primi il numero ${n}`,hint:'Scomponi in fattori primi ad alta voce, poi premi “HO RISPOSTO”',oral:true,factor:true,teacherFormula:true,n,factors,correctText,solution:correctText,solutionHtml,spokenSolution};
+}
+function buildFactorPlan(lv){
+  const pool=Array.from({length:lv.range[1]-lv.range[0]+1},(_,i)=>lv.range[0]+i);
+  // 10 numeri distinti, con almeno un primo e diversi composti.
+  const primes=shuffled(pool.filter(isPrime)),composites=shuffled(pool.filter(n=>n>1&&!isPrime(n)));
+  const includeOne=Math.random()<.2;
+  const primeCount=randInt(1,3);
+  return shuffled([...primes.slice(0,primeCount),...composites.slice(0,TOTAL_QUESTIONS-primeCount-(includeOne?1:0)),...(includeOne?[1]:[])]).map(factorQuestion);
+}
 function pmQuestion(lv,op,signs=[1,1],special=''){
   const relative=lv.number===3;
   const natural=()=>lv.number===1?(Math.random()<.5?randInt(1,9):randInt(10,99)):(Math.random()<.5?randInt(10,99):randInt(100,999));
@@ -256,6 +288,12 @@ function renderHome(){
     const d=DISCIPLINES[kind];
     const card=document.createElement('article');
     card.className='discipline-card';card.dataset.kind=kind;card.style.setProperty('--card-color',d.color);
+    if(kind==='factor'){
+      const r=getRecord(kind,0);
+      const title=r?`Migliore: ${r.bestScore||0}/10${r.bestTime!=null?' – '+fmtTime(r.bestTime):''}`:'Nessun risultato ancora';
+      card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn factor-open ${r?'has-record':''}" data-kind="factor" data-level="0" title="${title}">1–100 · GIOCA</button></div>`;
+      els.grid.appendChild(card);return;
+    }
     if(kind==='plusMinus'){
       const hasRecord=d.levels.some((_,i)=>getRecord(kind,i));
       card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn pm-open ${hasRecord?'has-record':''}" aria-label="Configura PIÙoMENO!">SCEGLI LA PROVA</button></div>`;
@@ -365,6 +403,7 @@ function setAthlete(name){
 
 function buildQuestion(kind,level){
   const lv=DISCIPLINES[kind].levels[level];
+  if(kind==='factor')return game?.factorQuestions?.[game.index]||factorQuestion(randInt(...lv.range));
   if(kind==='plusMinus')return game?.pmQuestions?.[game.index]||buildPlusMinusPlan(lv)[0];
   if(kind==='sums'){
     const a=randInt(...lv.range),b=randInt(...lv.range);return {html:`${a} + ${b}`,speak:`${a} più ${b}`,answer:a+b,correctText:String(a+b),hint:'Calcola a mente'};
@@ -443,7 +482,11 @@ function startGame(kind,level){
   cancelPendingQuestionStart();stopQuestionClock();clearWarnings();
   const d=DISCIPLINES[kind],lv=d.levels[level];
   game={kind,level,index:0,correct:0,wrong:0,responseTimes:[],speedPenalty:0,question:null,qStart:0,locked:false,oralFrozen:null,currentWarningLevel:-1,questionReady:false,divPoints:0,divFalsePos:0,divMissed:0,selectedDivisors:new Set(),primePoints:0,primeFalsePos:0,primeMissed:0,selectedPrimeNumbers:new Set()};
+  if(kind==='factor')game.factorQuestions=buildFactorPlan(lv);
   if(kind==='plusMinus')game.pmQuestions=buildPlusMinusPlan(lv);
+  els.gameScreen.classList.toggle('factor-game',kind==='factor');
+  els.teacherCorrectBtn.textContent=kind==='factor'?'✓ GIUSTO':'✓ CORRETTA';
+  els.teacherWrongBtn.textContent=kind==='factor'?'✕ SBAGLIATO':'✕ ERRATA';
   const relative=kind==='plusMinus'&&lv.number===3;
   els.gameScreen.classList.toggle('pm-game',kind==='plusMinus');
   els.answerForm.classList.toggle('pm-sign-mode',relative);
@@ -475,6 +518,7 @@ function introFor(kind,level){
   const n=appState.currentAthlete;
   const map={sums:'alleniamo le somme',tables:'ripassiamo le tabelline',multiplications:'affrontiamo le moltiplicazioni',squares:'eleviamo al quadrato',gcd:'calcoliamo il Massimo Comune Divisore',lcm:'calcoliamo il minimo comune multiplo',divisibility:'alleniamo i criteri di divisibilità',primeRecognition:'riconosciamo i numeri primi',percent:'alleniamo le percentuali',segments:'affrontiamo i problemi sui segmenti',pythagoras:'alleniamo il Teorema di Pitagora',polygonFormulas:'ripassiamo le formule dei poligoni',solidFormulas:'ripassiamo le formule dei solidi',fractionSums:'sommiamo le frazioni',fractionProducts:'moltiplichiamo le frazioni'};
   const lv=DISCIPLINES[kind].levels[level];
+  if(kind==='factor')return `${n}, benvenuto a Factor! Scomponi in fattori primi dieci numeri da uno a cento. Quando hai risposto, ferma il cronometro. Iniziamo!`;
   if(kind==='plusMinus')return `${n}, benvenuto a Più o Meno! ${lv.mode==='plus'?'Alleniamo le somme':lv.mode==='minus'?'Alleniamo le sottrazioni':'Alleniamo somme e sottrazioni'}. Livello ${lv.number}${lv.number===3?', numeri relativi':''}. Iniziamo!`;
   return `${n}, ${map[kind]}. Livello ${lv.number??level+1}. Iniziamo!`;
 }
@@ -686,24 +730,27 @@ function submitPrimeRecognition(){
 }
 
 function gradeCurrent(ok,sec){
-  if(!game||game.locked||!game.questionReady)return;game.locked=true;cancelPendingQuestionStart();stopQuestionClock();clearWarnings();
+  if(!game||game.locked||!game.questionReady||(game.question.oral&&game.oralFrozen==null))return;game.locked=true;cancelPendingQuestionStart();stopQuestionClock();clearWarnings();
   game.responseTimes.push(sec);game.speedPenalty+=speedPenaltyForWarning();
   let spoken;
   if(ok){
     game.correct++;els.sollyGame.src='assets/solly/vittoria.png';els.gabbyGame.src='assets/gabby/sorpresa.png';els.feedbackLine.textContent='Ottimo!';tone('good');spoken='Ottimo!';
   }else{
     game.wrong++;els.sollyGame.src='assets/solly/triste.png';els.gabbyGame.src='assets/gabby/triste.png';els.feedbackLine.textContent=`Non è corretto. Risposta: ${game.question.correctText}`;tone('bad');
-    spoken=game.question.teacherFormula?'Non è corretto.':`Sbagliato. La risposta giusta è ${spokenCorrect(game.question.correctText)}`;
+    spoken=game.question.factor?`Sbagliato. ${game.question.spokenSolution}`:game.question.teacherFormula?'Non è corretto.':`Sbagliato. La risposta giusta è ${spokenCorrect(game.question.correctText)}`;
   }
   updateHUD();game.index++;
   advanceAfterFeedback(spoken,ok?800:1200);
 }
 function spokenCorrect(s){return String(s).replace('√','radice quadrata di ').replace('/',' fratto ')}
 function oralAnswered(){
-  if(!game||game.locked||!game.questionReady||!game.question.oral)return;
+  if(!game||game.locked||!game.questionReady||!game.question.oral||game.oralFrozen!=null)return;
   game.oralFrozen=(performance.now()-game.qStart)/1000;stopQuestionClock();clearWarnings();
+  els.hudTime.textContent=`${game.oralFrozen.toFixed(1)} s`;
   els.oralAnsweredBtn.classList.add('hidden');els.teacherGrade.classList.remove('hidden');
-  els.solutionReveal.textContent=`Soluzione: ${game.question.solution}`;els.solutionReveal.classList.remove('hidden');
+  if(game.question.factor)els.solutionReveal.innerHTML=game.question.solutionHtml;
+  else els.solutionReveal.textContent=`Soluzione: ${game.question.solution}`;
+  els.solutionReveal.classList.remove('hidden');
   els.feedbackLine.textContent='L’insegnante valuta la risposta.';
   if(!game.question.teacherFormula)say(`La risposta giusta era ${spokenCorrect(game.question.correctText)}`);
 }
@@ -771,7 +818,7 @@ function finishGame(){
   const passed=score===10&&speed===10;
   els.resultScore.textContent=score;els.resultTime.textContent=fmtTime(total);els.resultAvg.textContent=fmtTime(avg);els.resultSpeed.textContent=`${speed}/10`;els.resultRecord.textContent=rec.bestTime!=null?fmtTime(rec.bestTime):'—';
   els.resultMascot.src=score===10?'assets/solly/vittoria.png':score>=7?'assets/solly/sorpreso.png':'assets/solly/triste.png';
-  if(passed){els.resultTitle.textContent=newRecord?'Nuovo record!':'Prova superata!';els.resultMessage.textContent=game.kind==='plusMinus'&&!hasNextLevel()?'10/10 e velocità perfetta: livello completato!':'10/10 e velocità perfetta: puoi passare al livello successivo.';tone('win')}
+  if(passed){els.resultTitle.textContent=newRecord?'Nuovo record!':'Prova superata!';els.resultMessage.textContent=(game.kind==='plusMinus'||game.kind==='factor')&&!hasNextLevel()?'10/10 e velocità perfetta: prova completata!':'10/10 e velocità perfetta: puoi passare al livello successivo.';tone('win')}
   else if(score===10){els.resultTitle.textContent='Precisione perfetta!';els.resultMessage.textContent='10/10: adesso prova a essere ancora più veloce.'}
   else{els.resultTitle.textContent='Continua ad allenarti!';els.resultMessage.textContent=`Hai totalizzato ${score}/10. Un’altra prova e si riparte.`}
   const hasNext=hasNextLevel();

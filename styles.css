@@ -166,3 +166,16 @@ body{min-height:100dvh;overscroll-behavior:none}button,input{font:inherit}button
 @keyframes pm-shake{0%,100%{transform:translateX(0)}30%{transform:translateX(-4px)}65%{transform:translateX(4px)}}
 @media(max-height:620px){.pm-mascot{height:32px}.pm-modal{padding:12px 16px}.pm-expression{font-size:clamp(25px,8vh,64px)}#pmForm{gap:7px}}
 @media(prefers-reduced-motion:reduce){.pm-game .solly-game{animation:none!important}}
+
+
+/* MATLETICA v1.10 — FACTOR */
+.factor-open{width:100%;font-size:12px}
+.factor-number{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.factor-game .solution-reveal{display:grid;gap:4px;padding:9px 16px;max-width:100%;border:2px solid var(--primary)}
+.factor-equation{font-size:clamp(25px,5.6vw,48px);font-weight:950;line-height:1.28;white-space:nowrap;letter-spacing:.015em}
+.factor-equation sup{font-size:.58em;vertical-align:super;line-height:0}
+.factor-game .solution-reveal small{font-size:clamp(11px,2.1vw,17px);font-weight:800;color:var(--muted)}
+.factor-game .solly-game[src$="vittoria.png"]{animation:pm-celebrate .48s ease-out}
+.factor-game .solly-game[src$="triste.png"]{animation:pm-shake .36s ease-out}
+@media(max-height:620px){.factor-equation{font-size:clamp(24px,6vh,40px)}.factor-game .solution-reveal{padding:5px 12px}}
+@media(prefers-reduced-motion:reduce){.factor-game .solly-game{animation:none!important}}
