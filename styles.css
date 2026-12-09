@@ -179,3 +179,24 @@ body{min-height:100dvh;overscroll-behavior:none}button,input{font:inherit}button
 .factor-game .solly-game[src$="triste.png"]{animation:pm-shake .36s ease-out}
 @media(max-height:620px){.factor-equation{font-size:clamp(24px,6vh,40px)}.factor-game .solution-reveal{padding:5px 12px}}
 @media(prefers-reduced-motion:reduce){.factor-game .solly-game{animation:none!important}}
+
+
+/* MATLETICA v1.11 — POLIGONI! */
+.geometry-game .question-card{width:min(540px,76%);max-width:76%;gap:3px}
+.geometry-game .question-hint{min-height:0;font-size:clamp(11px,1.8vw,16px)}
+.geometry-game .question-hint:empty{display:none}
+.geometry-game .question-text{line-height:1.05;font-size:clamp(23px,4vw,39px);letter-spacing:-.02em}
+.geometry-game .visual-area{width:min(490px,100%);height:min(285px,36vh);margin-top:0}
+.geo-svg{overflow:visible}
+.geo-outline{fill:color-mix(in srgb,var(--primary) 8%,var(--panel));stroke:var(--ink);stroke-width:3;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.geo-highlight{fill:none;stroke:#e87513;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+html[data-theme="dark"] .geo-highlight{stroke:#ffb447}
+.geo-guide{fill:none;stroke:var(--muted);stroke-width:1.7;stroke-dasharray:6 5;vector-effect:non-scaling-stroke}
+.geo-right{fill:none;stroke:var(--ink);stroke-width:1.6;vector-effect:non-scaling-stroke}
+.geo-center{fill:var(--ink)}
+.geometry-game .solution-reveal{max-width:100%;padding:5px 12px;font-size:clamp(18px,3vw,30px);border:2px solid var(--primary)}
+.geometry-game .solly-game[src$="vittoria.png"]{animation:pm-celebrate .48s ease-out}
+.geometry-game .solly-game[src$="triste.png"]{animation:pm-shake .36s ease-out}
+@media(max-width:680px){.geometry-game .question-card{width:80%;max-width:80%}.geometry-game .visual-area{height:min(250px,33vh)}}
+@media(max-height:620px){.geometry-game .visual-area{height:min(210px,34vh)}.geometry-game .question-text{font-size:clamp(18px,5vh,30px)}.geometry-game .solution-reveal{font-size:clamp(14px,4vh,24px);padding:3px 8px}}
+@media(prefers-reduced-motion:reduce){.geometry-game .solly-game{animation:none!important}}

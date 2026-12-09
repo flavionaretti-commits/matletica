@@ -12,6 +12,11 @@ const PM_LEVELS=[
   {number:3,description:'Numeri relativi',thresholds:[7,13,21],warningWaits:[5,7,2]}
 ];
 const DISCIPLINES={
+  polygons:{title:'POLIGONI!',icon:'⬡',sub:'Figure e segmenti',color:'#287aab',oral:true,levels:[
+    {label:'L1 · Nomi dei poligoni',thresholds:[5,9,15],warningWaits:[4,6,2],speedPenalties:[0,1,3]},
+    {label:'L2 · Figure e segmenti',thresholds:[7,12,20],warningWaits:[5,8,2],speedPenalties:[0,1,3]},
+    {label:'L3 · Figure ruotate',thresholds:[8,14,22],warningWaits:[6,8,2],speedPenalties:[0,1,3]}
+  ]},
   factor:{title:'FACTOR',icon:'×ⁿ',sub:'Scomposizione in fattori primi',color:'#9b6732',oral:true,levels:[
     {label:'Da 1 a 100',range:[1,100],thresholds:[9,17,27],warningWaits:[8,10,2],speedPenalties:[0,1,3]}
   ]},
@@ -181,6 +186,138 @@ function shuffled(arr){
   for(let i=a.length-1;i>0;i--){const j=randInt(0,i);[a[i],a[j]]=[a[j],a[i]]}
   return a;
 }
+
+/* POLIGONI! — coordinate geometriche, catalogo di quesiti e disegno SVG. */
+function regularVertices(n){
+  return Array.from({length:n},(_,i)=>{
+    const a=Math.PI/2-Math.PI/n+i*2*Math.PI/n;
+    return [100*Math.cos(a),100*Math.sin(a)];
+  });
+}
+const GEO_SHAPES={
+  equilatero:{group:'tri',name:'Triangolo equilatero',axis:'Rispetto ai lati',v:[[-90,52],[90,52],[0,52-90*Math.sqrt(3)]]},
+  isoscele:{group:'tri',name:'Triangolo isoscele',axis:'Rispetto ai lati',v:[[-90,65],[90,65],[0,-95]]},
+  scaleno:{group:'tri',name:'Triangolo scaleno',axis:'Rispetto ai lati',v:[[-105,65],[95,65],[-40,-65]]},
+  acutangolo:{group:'tri',name:'Triangolo acutangolo',axis:'Rispetto agli angoli',v:[[-100,60],[100,60],[25,-100]]},
+  ottusangolo:{group:'tri',name:'Triangolo ottusangolo',axis:'Rispetto agli angoli',v:[[-100,40],[100,40],[-50,-25]]},
+  rettangoloTri:{group:'tri',name:'Triangolo rettangolo',axis:'Rispetto agli angoli',v:[[-100,65],[100,65],[-100,-75]],right:true},
+  quadrato:{group:'quad',name:'Quadrato',v:[[-80,80],[80,80],[80,-80],[-80,-80]]},
+  rettangolo:{group:'quad',name:'Rettangolo',v:[[-120,65],[120,65],[120,-65],[-120,-65]]},
+  parallelogramma:{group:'quad',name:'Parallelogramma',v:[[-120,65],[70,65],[120,-65],[-70,-65]]},
+  rombo:{group:'quad',name:'Rombo',v:[[-120,0],[0,75],[120,0],[0,-75]]},
+  deltoide:{group:'quad',name:'Deltoide (aquilone)',v:[[0,100],[75,20],[0,-120],[-75,20]]},
+  trapezioScaleno:{group:'quad',name:'Trapezio scaleno',v:[[-120,65],[120,65],[60,-65],[-85,-65]]},
+  trapezioIsoscele:{group:'quad',name:'Trapezio isoscele',v:[[-120,65],[120,65],[65,-65],[-65,-65]]},
+  trapezioRettangolo:{group:'quad',name:'Trapezio rettangolo',v:[[-120,65],[120,65],[55,-65],[-120,-65]]},
+  esagono:{group:'reg',name:'Esagono regolare',v:regularVertices(6)},
+  ettagono:{group:'reg',name:'Ettagono regolare',v:regularVertices(7)},
+  ottagono:{group:'reg',name:'Ottagono regolare',v:regularVertices(8)}
+};
+function geoMid(a,b){return [(a[0]+b[0])/2,(a[1]+b[1])/2]}
+function geoProjection(p,a,b){
+  const dx=b[0]-a[0],dy=b[1]-a[1],t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy);
+  return [a[0]+t*dx,a[1]+t*dy];
+}
+function geoHeight(shape,vertex){
+  const v=GEO_SHAPES[shape].v,tip=v[vertex],foot=geoProjection(tip,v[0],v[1]);
+  return {segment:[tip,foot],rightMark:[foot,v[1],tip]};
+}
+function geoPart(shape,key,answer,segment,extra={}){
+  return {id:shape+':'+key,shape,answer,segment,...extra,part:true};
+}
+function geoCatalog(){
+  const names=Object.entries(GEO_SHAPES).map(([shape,d])=>({id:shape+':name',shape,answer:d.name,axis:d.axis||'',part:false}));
+  const parts=[];
+  const side=(shape,i,key,answer,extra={})=>{
+    const v=GEO_SHAPES[shape].v;parts.push(geoPart(shape,key,answer,[v[i],v[(i+1)%v.length]],extra));
+  };
+  side('rettangoloTri',0,'catetoBase','Cateto');
+  side('rettangoloTri',2,'catetoVerticale','Cateto');
+  side('rettangoloTri',1,'ipotenusa','Ipotenusa');
+  for(const shape of ['isoscele','scaleno','equilatero']){
+    const height=geoHeight(shape,2);
+    side(shape,0,'base','Base',{guides:[height.segment],rightMark:height.rightMark});
+    parts.push(geoPart(shape,'altezza','Altezza',height.segment,{rightMark:height.rightMark}));
+  }
+  side('isoscele',1,'obliquo','Lato obliquo');
+  side('isoscele',2,'obliquo2','Lato obliquo');
+  side('scaleno',1,'obliquo','Lato obliquo');
+  for(const shape of ['quadrato','rettangolo','parallelogramma','rombo','deltoide','trapezioScaleno','trapezioIsoscele','trapezioRettangolo']){
+    const v=GEO_SHAPES[shape].v;
+    side(shape,1,'lato','Lato');
+    if(['quadrato','rettangolo','parallelogramma','trapezioScaleno','trapezioIsoscele','trapezioRettangolo'].includes(shape))
+      parts.push(geoPart(shape,'diagonale','Diagonale',[v[0],v[2]]));
+    if(['parallelogramma','trapezioScaleno','trapezioIsoscele','trapezioRettangolo'].includes(shape)){
+      const height=geoHeight(shape,3);
+      // Nei trapezi rettangoli scegli il vertice superiore non allineato alla base.
+      const alt=shape==='trapezioRettangolo'?geoHeight(shape,2):height;
+      parts.push(geoPart(shape,'altezza','Altezza',alt.segment,{rightMark:alt.rightMark}));
+    }
+    if(['rombo','deltoide'].includes(shape)){
+      const d1=[v[0],v[2]],d2=[v[1],v[3]],length=d=>Math.hypot(d[0][0]-d[1][0],d[0][1]-d[1][1]);
+      const [major,minor]=length(d1)>length(d2)?[d1,d2]:[d2,d1];
+      parts.push(geoPart(shape,'diagMaggiore','Diagonale maggiore',major,{guides:[minor]}));
+      parts.push(geoPart(shape,'diagMinore','Diagonale minore',minor,{guides:[major]}));
+    }
+  }
+  for(const shape of ['esagono','ettagono','ottagono']){
+    const v=GEO_SHAPES[shape].v,foot=geoMid(v[0],v[1]);
+    side(shape,0,'lato','Lato');
+    parts.push(geoPart(shape,'apotema','Apotema',[[0,0],foot],{rightMark:[foot,v[1],[0,0]],center:true}));
+  }
+  return {names,parts};
+}
+function geoRightMark(o,a,b){
+  const unit=p=>{const d=Math.hypot(p[0]-o[0],p[1]-o[1]);return [(p[0]-o[0])/d,(p[1]-o[1])/d]};
+  const u=unit(a),v=unit(b),r=12;
+  return [[o[0]+r*u[0],o[1]+r*u[1]],[o[0]+r*(u[0]+v[0]),o[1]+r*(u[1]+v[1])],[o[0]+r*v[0],o[1]+r*v[1]]];
+}
+function geoSvg(card,angle){
+  const shape=GEO_SHAPES[card.shape],v=shape.v;
+  const cx=(Math.min(...v.map(p=>p[0]))+Math.max(...v.map(p=>p[0])))/2;
+  const cy=(Math.min(...v.map(p=>p[1]))+Math.max(...v.map(p=>p[1])))/2;
+  const t=angle*Math.PI/180,co=Math.cos(t),si=Math.sin(t);
+  const rotate=p=>[(p[0]-cx)*co-(p[1]-cy)*si,(p[0]-cx)*si+(p[1]-cy)*co];
+  const rv=v.map(rotate);
+  const minX=Math.min(...rv.map(p=>p[0])),maxX=Math.max(...rv.map(p=>p[0]));
+  const minY=Math.min(...rv.map(p=>p[1])),maxY=Math.max(...rv.map(p=>p[1]));
+  const scale=Math.min(300/(maxX-minX),196/(maxY-minY));
+  const transform=p=>{const [x,y]=rotate(p);return [180+(x-(minX+maxX)/2)*scale,120+(y-(minY+maxY)/2)*scale]};
+  const xy=p=>transform(p).map(n=>n.toFixed(2)).join(',');
+  const points=ps=>ps.map(xy).join(' ');
+  const line=(seg,cls)=>'<polyline class="'+cls+'" points="'+points(seg)+'"/>';
+  let drawing='<polygon class="geo-outline" points="'+points(v)+'"/>';
+  for(const guide of card.guides||[])drawing+=line(guide,'geo-guide');
+  if(shape.right)drawing+=line(geoRightMark(v[0],v[1],v[2]),'geo-right');
+  if(card.rightMark)drawing+=line(geoRightMark(...card.rightMark),'geo-right');
+  if(card.center){const p=transform([0,0]);drawing+='<circle class="geo-center" cx="'+p[0].toFixed(2)+'" cy="'+p[1].toFixed(2)+'" r="3"/>'}
+  if(card.segment)drawing+=line(card.segment,'geo-highlight');
+  return '<svg class="geo-svg" viewBox="0 0 360 240" role="img" aria-label="Figura geometrica da riconoscere">'+drawing+'</svg>';
+}
+function geoSample(pool,count,distinctAnswers=false){
+  const remaining=shuffled(pool),chosen=[],used=new Set();
+  const take=predicate=>{
+    const i=remaining.findIndex(c=>predicate(c)&&(!distinctAnswers||!used.has(c.answer)));
+    if(i<0)return;
+    const c=remaining.splice(i,1)[0];chosen.push(c);used.add(c.answer);
+  };
+  // Ogni insieme contiene triangoli, quadrilateri e poligoni regolari.
+  for(const g of shuffled(['tri','quad','reg']))take(c=>GEO_SHAPES[c.shape].group===g);
+  while(chosen.length<count){
+    const previous=chosen.length;take(()=>true);
+    if(chosen.length===previous)throw Error('Catalogo POLIGONI insufficiente');
+  }
+  return chosen;
+}
+function buildGeometryPlan(level){
+  const {names,parts}=geoCatalog();
+  const cards=level===0?geoSample(names,10):shuffled([...geoSample(names,5),...geoSample(parts,5,true)]);
+  return cards.map(card=>{
+    const angle=level===2?randInt(15,345):0;
+    return {html:'<span class="geo-question-title">Come si chiama?</span>',hint:card.axis||'',speak:'Come si chiama?',oral:true,geometry:true,teacherFormula:true,correctText:card.answer,solution:card.answer,svg:geoSvg(card,angle),card,angle};
+  });
+}
+
 function primeFactorization(n){
   const factors=[];
   let rest=n;
@@ -403,6 +540,7 @@ function setAthlete(name){
 
 function buildQuestion(kind,level){
   const lv=DISCIPLINES[kind].levels[level];
+  if(kind==='polygons')return game?.geometryQuestions?.[game.index]||buildGeometryPlan(level)[0];
   if(kind==='factor')return game?.factorQuestions?.[game.index]||factorQuestion(randInt(...lv.range));
   if(kind==='plusMinus')return game?.pmQuestions?.[game.index]||buildPlusMinusPlan(lv)[0];
   if(kind==='sums'){
@@ -482,11 +620,13 @@ function startGame(kind,level){
   cancelPendingQuestionStart();stopQuestionClock();clearWarnings();
   const d=DISCIPLINES[kind],lv=d.levels[level];
   game={kind,level,index:0,correct:0,wrong:0,responseTimes:[],speedPenalty:0,question:null,qStart:0,locked:false,oralFrozen:null,currentWarningLevel:-1,questionReady:false,divPoints:0,divFalsePos:0,divMissed:0,selectedDivisors:new Set(),primePoints:0,primeFalsePos:0,primeMissed:0,selectedPrimeNumbers:new Set()};
+  if(kind==='polygons')game.geometryQuestions=buildGeometryPlan(level);
+  els.gameScreen.classList.toggle('geometry-game',kind==='polygons');
   if(kind==='factor')game.factorQuestions=buildFactorPlan(lv);
   if(kind==='plusMinus')game.pmQuestions=buildPlusMinusPlan(lv);
   els.gameScreen.classList.toggle('factor-game',kind==='factor');
-  els.teacherCorrectBtn.textContent=kind==='factor'?'✓ GIUSTO':'✓ CORRETTA';
-  els.teacherWrongBtn.textContent=kind==='factor'?'✕ SBAGLIATO':'✕ ERRATA';
+  els.teacherCorrectBtn.textContent=kind==='polygons'?'✓ GIUSTA':kind==='factor'?'✓ GIUSTO':'✓ CORRETTA';
+  els.teacherWrongBtn.textContent=kind==='polygons'?'✕ SBAGLIATA':kind==='factor'?'✕ SBAGLIATO':'✕ ERRATA';
   const relative=kind==='plusMinus'&&lv.number===3;
   els.gameScreen.classList.toggle('pm-game',kind==='plusMinus');
   els.answerForm.classList.toggle('pm-sign-mode',relative);
@@ -518,6 +658,7 @@ function introFor(kind,level){
   const n=appState.currentAthlete;
   const map={sums:'alleniamo le somme',tables:'ripassiamo le tabelline',multiplications:'affrontiamo le moltiplicazioni',squares:'eleviamo al quadrato',gcd:'calcoliamo il Massimo Comune Divisore',lcm:'calcoliamo il minimo comune multiplo',divisibility:'alleniamo i criteri di divisibilità',primeRecognition:'riconosciamo i numeri primi',percent:'alleniamo le percentuali',segments:'affrontiamo i problemi sui segmenti',pythagoras:'alleniamo il Teorema di Pitagora',polygonFormulas:'ripassiamo le formule dei poligoni',solidFormulas:'ripassiamo le formule dei solidi',fractionSums:'sommiamo le frazioni',fractionProducts:'moltiplichiamo le frazioni'};
   const lv=DISCIPLINES[kind].levels[level];
+  if(kind==='polygons')return `${n}, benvenuto a Poligoni! Livello ${level+1}. ${level===0?'Riconosci il nome della figura.':'Riconosci il nome della figura oppure del segmento evidenziato.'} Rispondi a voce e premi ho risposto. Iniziamo!`;
   if(kind==='factor')return `${n}, benvenuto a Factor! Scomponi in fattori primi dieci numeri da uno a cento. Quando hai risposto, ferma il cronometro. Iniziamo!`;
   if(kind==='plusMinus')return `${n}, benvenuto a Più o Meno! ${lv.mode==='plus'?'Alleniamo le somme':lv.mode==='minus'?'Alleniamo le sottrazioni':'Alleniamo somme e sottrazioni'}. Livello ${lv.number}${lv.number===3?', numeri relativi':''}. Iniziamo!`;
   return `${n}, ${map[kind]}. Livello ${lv.number??level+1}. Iniziamo!`;
@@ -545,7 +686,8 @@ function nextQuestion(){
     els.visualArea.classList.remove('hidden');
     els.answerForm.classList.add('hidden');els.oralControls.classList.add('hidden');
   }else if(game.question.oral){
-    if(game.question.triangle){els.visualArea.innerHTML=triangleSvg(game.question.triangle);els.visualArea.classList.remove('hidden')}
+    if(game.question.geometry){els.visualArea.innerHTML=game.question.svg;els.visualArea.classList.remove('hidden')}
+    else if(game.question.triangle){els.visualArea.innerHTML=triangleSvg(game.question.triangle);els.visualArea.classList.remove('hidden')}
     else{els.visualArea.classList.add('hidden');els.visualArea.innerHTML=''}
     els.answerForm.classList.add('hidden');els.oralControls.classList.remove('hidden');els.oralAnsweredBtn.classList.remove('hidden');els.teacherGrade.classList.add('hidden');
   }else{
@@ -737,7 +879,7 @@ function gradeCurrent(ok,sec){
     game.correct++;els.sollyGame.src='assets/solly/vittoria.png';els.gabbyGame.src='assets/gabby/sorpresa.png';els.feedbackLine.textContent='Ottimo!';tone('good');spoken='Ottimo!';
   }else{
     game.wrong++;els.sollyGame.src='assets/solly/triste.png';els.gabbyGame.src='assets/gabby/triste.png';els.feedbackLine.textContent=`Non è corretto. Risposta: ${game.question.correctText}`;tone('bad');
-    spoken=game.question.factor?`Sbagliato. ${game.question.spokenSolution}`:game.question.teacherFormula?'Non è corretto.':`Sbagliato. La risposta giusta è ${spokenCorrect(game.question.correctText)}`;
+    spoken=game.question.geometry?`Sbagliato. La risposta giusta è: ${game.question.correctText}.`:game.question.factor?`Sbagliato. ${game.question.spokenSolution}`:game.question.teacherFormula?'Non è corretto.':`Sbagliato. La risposta giusta è ${spokenCorrect(game.question.correctText)}`;
   }
   updateHUD();game.index++;
   advanceAfterFeedback(spoken,ok?800:1200);
@@ -818,7 +960,7 @@ function finishGame(){
   const passed=score===10&&speed===10;
   els.resultScore.textContent=score;els.resultTime.textContent=fmtTime(total);els.resultAvg.textContent=fmtTime(avg);els.resultSpeed.textContent=`${speed}/10`;els.resultRecord.textContent=rec.bestTime!=null?fmtTime(rec.bestTime):'—';
   els.resultMascot.src=score===10?'assets/solly/vittoria.png':score>=7?'assets/solly/sorpreso.png':'assets/solly/triste.png';
-  if(passed){els.resultTitle.textContent=newRecord?'Nuovo record!':'Prova superata!';els.resultMessage.textContent=(game.kind==='plusMinus'||game.kind==='factor')&&!hasNextLevel()?'10/10 e velocità perfetta: prova completata!':'10/10 e velocità perfetta: puoi passare al livello successivo.';tone('win')}
+  if(passed){els.resultTitle.textContent=newRecord?'Nuovo record!':'Prova superata!';els.resultMessage.textContent=(game.kind==='plusMinus'||game.kind==='factor'||game.kind==='polygons')&&!hasNextLevel()?'10/10 e velocità perfetta: prova completata!':'10/10 e velocità perfetta: puoi passare al livello successivo.';tone('win')}
   else if(score===10){els.resultTitle.textContent='Precisione perfetta!';els.resultMessage.textContent='10/10: adesso prova a essere ancora più veloce.'}
   else{els.resultTitle.textContent='Continua ad allenarti!';els.resultMessage.textContent=`Hai totalizzato ${score}/10. Un’altra prova e si riparte.`}
   const hasNext=hasNextLevel();
