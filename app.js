@@ -70,7 +70,7 @@ const DISCIPLINES={
     {label:'Livello 2',thresholds:[10,20,25],warningWaits:[10,5,2],speedPenalties:[0,1,3],hidden:'cat'}
   ]},
   polygonFormulas:{title:'Formule · Poligoni',icon:'▱',sub:'Area e perimetro',color:'#0f8f73',oral:true,levels:[
-    {label:'Livello 1',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],shapes:['triangolo scaleno','triangolo isoscele','triangolo equilatero','triangolo rettangolo','quadrato','rombo','parallelogramma','trapezio scaleno','trapezio isoscele','trapezio rettangolo','rettangolo']},
+    {label:'Livello 1',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],shapes:['triangolo scaleno','triangolo isoscele','triangolo equilatero','triangolo rettangolo','quadrato','deltoide','rombo','parallelogramma','trapezio scaleno','trapezio isoscele','trapezio rettangolo','rettangolo']},
     {label:'Livello 2',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],shapes:['triangolo scaleno','triangolo isoscele','triangolo equilatero','triangolo rettangolo','quadrato','deltoide','rombo','parallelogramma','trapezio scaleno','trapezio isoscele','trapezio rettangolo','rettangolo','cerchio','esagono','pentagono']}
   ]},
   solidFormulas:{title:'Formule · Solidi',icon:'⬡',sub:'Aree e volume',color:'#3476b8',oral:true,levels:[
@@ -538,6 +538,16 @@ function setAthlete(name){
   say(`Siamo pronti ${display}?`);
 }
 
+function polygonFormulaQuestion(shape,request){
+  const solution=POLYGON_FORMULAS[shape][request];
+  const label=request==='perimetro'&&shape==='cerchio'?'circonferenza':request;
+  return {id:shape+':'+request,shape,request,html:`<span class="oral-formula-question">${label.toUpperCase()}<small>del</small>${esc(shape.toUpperCase())}</span>`,speak:`Formula ${label} del ${shape}`,hint:'Di’ la formula ad alta voce, poi premi “Ho risposto”',oral:true,correctText:solution,solution:`${label.charAt(0).toUpperCase()+label.slice(1)} del ${shape}: ${solution}`,teacherFormula:true};
+}
+function buildPolygonFormulaPlan(lv){
+  const pool=[...new Set(lv.shapes)].flatMap(shape=>['area','perimetro'].map(request=>polygonFormulaQuestion(shape,request)));
+  if(pool.length<TOTAL_QUESTIONS)throw Error('Catalogo formule dei poligoni insufficiente');
+  return shuffled(pool).slice(0,TOTAL_QUESTIONS);
+}
 function buildQuestion(kind,level){
   const lv=DISCIPLINES[kind].levels[level];
   if(kind==='polygons')return game?.geometryQuestions?.[game.index]||buildGeometryPlan(level)[0];
@@ -584,11 +594,7 @@ function buildQuestion(kind,level){
     const numbers=buildPrimeGrid(lv,game?.index??0),primes=numbers.filter(isPrime);
     return {html:'<span class="prime-question-title">TOCCA I NUMERI PRIMI</span>',speak:'Seleziona tutti i numeri primi',hint:'Seleziona tutti e soli i numeri primi, poi premi CONFERMA',primeRecognition:true,numbers,primes,correctText:primes.join(', ')};
   }
-  if(kind==='polygonFormulas'){
-    const shape=pick(lv.shapes),request=pick(['area','perimetro']),solution=POLYGON_FORMULAS[shape][request];
-    const label=request==='perimetro'&&shape==='cerchio'?'circonferenza':request;
-    return {html:`<span class="oral-formula-question">${label.toUpperCase()}<small>del</small>${esc(shape.toUpperCase())}</span>`,speak:`Formula ${label} del ${shape}`,hint:'Di’ la formula ad alta voce, poi premi “Ho risposto”',oral:true,correctText:solution,solution:`${label.charAt(0).toUpperCase()+label.slice(1)} del ${shape}: ${solution}`,teacherFormula:true};
-  }
+  if(kind==='polygonFormulas')return game?.polygonFormulaQuestions?.[game.index]||buildPolygonFormulaPlan(lv)[0];
   if(kind==='solidFormulas'){
     const solid=pick(lv.solids),request=pick(['Area laterale','Area totale','Volume']),solution=SOLID_FORMULAS[solid][request];
     return {html:`<span class="oral-formula-question">${esc(request.toUpperCase())}<small>del</small>${esc(solid.toUpperCase())}</span>`,speak:`Formula ${request.toLowerCase()} del ${solid}`,hint:'Di’ la formula ad alta voce, poi premi “Ho risposto”',oral:true,correctText:solution,solution:`${request} del ${solid}: ${solution}`,teacherFormula:true};
@@ -620,6 +626,7 @@ function startGame(kind,level){
   cancelPendingQuestionStart();stopQuestionClock();clearWarnings();
   const d=DISCIPLINES[kind],lv=d.levels[level];
   game={kind,level,index:0,correct:0,wrong:0,responseTimes:[],speedPenalty:0,question:null,qStart:0,locked:false,oralFrozen:null,currentWarningLevel:-1,questionReady:false,divPoints:0,divFalsePos:0,divMissed:0,selectedDivisors:new Set(),primePoints:0,primeFalsePos:0,primeMissed:0,selectedPrimeNumbers:new Set()};
+  if(kind==='polygonFormulas')game.polygonFormulaQuestions=buildPolygonFormulaPlan(lv);
   if(kind==='polygons')game.geometryQuestions=buildGeometryPlan(level);
   els.gameScreen.classList.toggle('geometry-game',kind==='polygons');
   if(kind==='factor')game.factorQuestions=buildFactorPlan(lv);
@@ -743,7 +750,7 @@ function sayWarning(text,token){
   if(!appState.sound||!('speechSynthesis'in window)||!text)return Promise.resolve(token===warningRunId);
   return new Promise(resolve=>{
     try{
-      const u=new SpeechSynthesisUtterance(text);u.lang='it-IT';u.rate=1.03;
+      const u=new SpeechSynthesisUtterance(italianSpeechText(text));u.lang='it-IT';u.rate=1.03;
       const voices=speechSynthesis.getVoices();const it=voices.find(v=>v.lang?.toLowerCase().startsWith('it'));if(it)u.voice=it;
       u.onend=u.onerror=()=>resolve(token===warningRunId);
       speechSynthesis.speak(u);
@@ -979,12 +986,19 @@ async function advanceAfterFeedback(spokenText,minVisibleMs=800){
   if(game!==thisGame||!game||game.index!==expectedIndex||!game.locked||!els.gameScreen.classList.contains('active'))return;
   nextQuestion();
 }
+// Gli accenti servono solo alla sintesi vocale, senza cambiare le scritte visibili.
+function italianSpeechText(text){
+  return String(text).replace(/\b(poligoni|equilatero)\b/gi,word=>{
+    const fixed=word.toLowerCase()==='poligoni'?'polìgoni':'equilàtero';
+    return word===word.toUpperCase()?fixed.toUpperCase():word[0]===word[0].toUpperCase()?fixed[0].toUpperCase()+fixed.slice(1):fixed;
+  });
+}
 function sayAsync(text){
   if(!appState.sound||!('speechSynthesis'in window)||!text)return Promise.resolve();
   return new Promise(resolve=>{
     try{
       speechSynthesis.cancel();
-      const u=new SpeechSynthesisUtterance(text);u.lang='it-IT';u.rate=1.03;
+      const u=new SpeechSynthesisUtterance(italianSpeechText(text));u.lang='it-IT';u.rate=1.03;
       const voices=speechSynthesis.getVoices();const it=voices.find(v=>v.lang?.toLowerCase().startsWith('it'));if(it)u.voice=it;
       u.onend=u.onerror=()=>resolve();speechSynthesis.speak(u);
     }catch{resolve()}
@@ -992,7 +1006,7 @@ function sayAsync(text){
 }
 function say(text){
   if(!appState.sound||!('speechSynthesis'in window)||!text)return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='it-IT';u.rate=1.03;const voices=speechSynthesis.getVoices();const it=voices.find(v=>v.lang?.toLowerCase().startsWith('it'));if(it)u.voice=it;speechSynthesis.speak(u)}catch{}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(italianSpeechText(text));u.lang='it-IT';u.rate=1.03;const voices=speechSynthesis.getVoices();const it=voices.find(v=>v.lang?.toLowerCase().startsWith('it'));if(it)u.voice=it;speechSynthesis.speak(u)}catch{}
 }
 function tone(type){
   if(!appState.sound)return;
