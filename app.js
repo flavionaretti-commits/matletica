@@ -73,7 +73,7 @@ const DISCIPLINES={
     {label:'Livello 1',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],shapes:['triangolo scaleno','triangolo isoscele','triangolo equilatero','triangolo rettangolo','quadrato','deltoide','rombo','parallelogramma','trapezio scaleno','trapezio isoscele','trapezio rettangolo','rettangolo']},
     {label:'Livello 2',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],shapes:['triangolo scaleno','triangolo isoscele','triangolo equilatero','triangolo rettangolo','quadrato','deltoide','rombo','parallelogramma','trapezio scaleno','trapezio isoscele','trapezio rettangolo','rettangolo','cerchio','esagono','pentagono']}
   ]},
-  solidFormulas:{title:'Formule · Solidi',icon:'⬡',sub:'Formule e riconoscimento',color:'#3476b8',oral:true,levels:[
+  solidFormulas:{title:'SOLIDI',icon:'⬡',sub:'Formule e riconoscimento',color:'#3476b8',oral:true,levels:[
     {label:'Formule',mode:'formulas',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],solids:['cubo','piramide','prisma retto','cilindro','cono','parallelepipedo']},
     {label:'Riconoscimento',mode:'recognition',thresholds:[7,12,20],warningWaits:[5,8,2],speedPenalties:[0,1,3]}
   ]},
@@ -640,7 +640,7 @@ function renderHome(){
     }
     if(kind==='solidFormulas'){
       const hasRecord=d.levels.some((_,i)=>getRecord(kind,i));
-      card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn solid-open ${hasRecord?'has-record':''}" aria-label="Configura Formule Solidi">SCEGLI LA PROVA</button></div>`;
+      card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn solid-open ${hasRecord?'has-record':''}" aria-label="Configura SOLIDI">SCEGLI LA PROVA</button></div>`;
       els.grid.appendChild(card);return;
     }
     if(kind==='plusMinus'){
