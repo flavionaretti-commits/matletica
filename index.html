@@ -192,6 +192,23 @@
     </div>
   </div>
 
+  <div id="solidModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="solidTitle">
+    <div class="modal pm-modal solid-modal">
+      <button id="closeSolidBtn" class="modal-close" type="button" aria-label="Chiudi">×</button>
+      <img class="pm-mascot" src="assets/solly/normal.png" alt="Solly">
+      <h2 id="solidTitle">Formule · Solidi</h2>
+      <form id="solidForm">
+        <fieldset><legend>Scegli la prova</legend><div class="solid-choices">
+          <label><input type="radio" name="solidMode" value="0" checked><span><strong>FORMULE</strong><small>Superficie laterale, superficie totale e volume</small></span></label>
+          <label><input type="radio" name="solidMode" value="1"><span><strong>RICONOSCIMENTO</strong><small>Nomi dei solidi e delle parti evidenziate</small></span></label>
+        </div></fieldset>
+        <div class="pm-preview"><span id="solidRecord"></span></div>
+        <button class="primary-btn wide" type="submit">ENTRA IN PISTA!</button>
+        <small>10 quesiti diversi a tempo</small>
+      </form>
+    </div>
+  </div>
+
   <div id="resultModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
     <div class="modal result-modal">
       <img id="resultMascot" src="assets/solly/vittoria.png" alt="Solly" class="result-mascot">
@@ -229,7 +246,8 @@
       <div class="info-box"><strong>FACTOR</strong><br>Scomponi in fattori primi dieci numeri distinti da 1 a 100. Premi HO RISPOSTO per fermare il cronometro e vedere la soluzione; l'insegnante assegna GIUSTO o SBAGLIATO. Ricorda: 1 non ha fattori primi e un numero primo ha come unico fattore primo se stesso.</div>
       <div class="info-box"><strong>POLIGONI!</strong><br>Dieci schede diverse, con la domanda “Come si chiama?”. L1: solo nomi delle figure. L2: nomi delle figure e dei segmenti evidenziati in arancione. L3: come L2, con rotazioni casuali. Tutti i livelli comprendono triangoli, quadrilateri e poligoni regolari. Per classificare i triangoli, osserva l'indicazione “rispetto ai lati” o “rispetto agli angoli”. Per i quadrilateri è richiesto il nome specifico. L'insegnante può accettare denominazioni equivalenti.</div>
       <div class="info-box"><strong>Formule dei poligoni</strong><br>Dieci quesiti distinti per gara: area e perimetro di una stessa figura sono due domande diverse. Le formule del deltoide sono disponibili in entrambi i livelli.</div>
-      <p class="version">MATLETICA v1.12</p>
+      <div class="info-box"><strong>Formule dei solidi</strong><br>Scegli fra le formule di superficie laterale, superficie totale e volume, oppure il riconoscimento visivo. In questa seconda prova indica il nome del solido (per prismi e piramidi specifica la forma della base) o della parte evidenziata in arancione. Le linee tratteggiate mostrano gli spigoli nascosti o i segmenti interni. I record delle due prove sono separati; dieci quesiti diversi per gara.</div>
+      <p class="version">MATLETICA v1.13</p>
     </div>
   </div>
 

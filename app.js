@@ -73,8 +73,9 @@ const DISCIPLINES={
     {label:'Livello 1',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],shapes:['triangolo scaleno','triangolo isoscele','triangolo equilatero','triangolo rettangolo','quadrato','deltoide','rombo','parallelogramma','trapezio scaleno','trapezio isoscele','trapezio rettangolo','rettangolo']},
     {label:'Livello 2',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],shapes:['triangolo scaleno','triangolo isoscele','triangolo equilatero','triangolo rettangolo','quadrato','deltoide','rombo','parallelogramma','trapezio scaleno','trapezio isoscele','trapezio rettangolo','rettangolo','cerchio','esagono','pentagono']}
   ]},
-  solidFormulas:{title:'Formule · Solidi',icon:'⬡',sub:'Aree e volume',color:'#3476b8',oral:true,levels:[
-    {label:'Livello 1',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],solids:['cubo','piramide','prisma retto','cilindro','cono','parallelepipedo']}
+  solidFormulas:{title:'Formule · Solidi',icon:'⬡',sub:'Formule e riconoscimento',color:'#3476b8',oral:true,levels:[
+    {label:'Formule',mode:'formulas',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],solids:['cubo','piramide','prisma retto','cilindro','cono','parallelepipedo']},
+    {label:'Riconoscimento',mode:'recognition',thresholds:[7,12,20],warningWaits:[5,8,2],speedPenalties:[0,1,3]}
   ]},
   fractionSums:{title:'Frazioni · Somma',icon:'½+',sub:'Somma e riduci',color:'#9b4db2',levels:[
     {label:'Livello 1',num:[0,5],den:[1,5],thresholds:[8,12,20],warningWaits:[4,8,2],speedPenalties:[1,2,3]},
@@ -103,6 +104,7 @@ const els={
   criteriaModal:$('#criteriaModal'),closeCriteriaBtn:$('#closeCriteriaBtn'),
   primeModal:$('#primeModal'),closePrimeBtn:$('#closePrimeBtn'),
   pmModal:$('#pmModal'),pmForm:$('#pmForm'),pmPreview:$('#pmPreview'),pmRecord:$('#pmRecord'),closePmBtn:$('#closePmBtn'),pmSignBtn:$('#pmSignBtn'),
+  solidModal:$('#solidModal'),solidForm:$('#solidForm'),solidRecord:$('#solidRecord'),closeSolidBtn:$('#closeSolidBtn'),
   infoModal:$('#infoModal'),closeInfoBtn:$('#closeInfoBtn'),
   reorderModal:$('#reorderModal'),reorderTitle:$('#reorderTitle'),reorderText:$('#reorderText'),reorderOptions:$('#reorderOptions'),reorderEndBtn:$('#reorderEndBtn'),closeReorderBtn:$('#closeReorderBtn')
 };
@@ -318,6 +320,201 @@ function buildGeometryPlan(level){
   });
 }
 
+/* FORMULE · SOLIDI — modelli tridimensionali retti e schede di riconoscimento.
+   Assi cartesiani: (x,y) nel piano di base, z perpendicolare alla base.
+   Le piramidi hanno il vertice sulla verticale dell'incentro della base. */
+const SOLID_BASES={
+  square:[[-1,-1],[1,-1],[1,1],[-1,1]],
+  rectangle:[[-1.55,-.85],[1.55,-.85],[1.55,.85],[-1.55,.85]],
+  triangle:[[-1.35,-1.35/Math.sqrt(3)],[1.35,-1.35/Math.sqrt(3)],[0,2.7/Math.sqrt(3)]],
+  rightTriangle:[[-1.25,-.85],[1.25,-.85],[-1.25,1.05]],
+  rhombus:[[0,-1.05],[1.6,0],[0,1.05],[-1.6,0]],
+  parallelogram:[[-1.95,-.85],[.45,-.85],[1.95,.85],[-.45,.85]],
+  trapezoid:[[-1.5,-Math.sqrt(.9)],[1.5,-Math.sqrt(.9)],[.6,Math.sqrt(.9)],[-.6,Math.sqrt(.9)]],
+  pentagon:Array.from({length:5},(_,i)=>[1.32*Math.cos(-Math.PI/2+i*2*Math.PI/5),1.32*Math.sin(-Math.PI/2+i*2*Math.PI/5)]),
+  hexagon:Array.from({length:6},(_,i)=>[1.35*Math.cos(i*2*Math.PI/6),1.35*Math.sin(i*2*Math.PI/6)])
+};
+const SOLID_MODELS={
+  cube:{name:'Cubo',group:'box',type:'prism',base:'square',h:2},
+  box:{name:'Parallelepipedo rettangolo',group:'box',type:'prism',base:'rectangle',h:1.55},
+  triangularPrism:{name:'Prisma retto a base triangolare',group:'prism',type:'prism',base:'triangle',h:2.55},
+  rightTriangularPrism:{name:'Prisma retto a base triangolare',group:'prism',type:'prism',base:'rightTriangle',h:2.25},
+  squarePrism:{name:'Prisma retto a base quadrata',group:'prism',type:'prism',base:'square',h:3.25},
+  rhombicPrism:{name:'Prisma retto a base di rombo',group:'prism',type:'prism',base:'rhombus',h:2.4},
+  parallelogramPrism:{name:'Prisma retto a base di parallelogramma',group:'prism',type:'prism',base:'parallelogram',h:2.4},
+  trapezoidalPrism:{name:'Prisma retto a base di trapezio',group:'prism',type:'prism',base:'trapezoid',h:2.45},
+  pentagonalPrism:{name:'Prisma retto a base pentagonale',group:'prism',type:'prism',base:'pentagon',h:2.3},
+  hexagonalPrism:{name:'Prisma retto a base esagonale',group:'prism',type:'prism',base:'hexagon',h:2.4},
+  squarePyramid:{name:'Piramide retta a base quadrata',group:'pyramid',type:'pyramid',base:'square',h:2.55},
+  triangularPyramid:{name:'Piramide retta a base triangolare',group:'pyramid',type:'pyramid',base:'triangle',h:2.45},
+  rhombicPyramid:{name:'Piramide retta a base di rombo',group:'pyramid',type:'pyramid',base:'rhombus',h:2.5},
+  trapezoidalPyramid:{name:'Piramide retta a base di trapezio',group:'pyramid',type:'pyramid',base:'trapezoid',h:2.5},
+  cylinder:{name:'Cilindro (retto)',group:'round',type:'cylinder',r:1.15,h:2.4},
+  cone:{name:'Cono (retto)',group:'round',type:'cone',r:1.25,h:2.6}
+};
+const SOLID_PARTS={vertex:'Vertice',edge:'Spigolo',face:'Faccia laterale',base:'Base',height:'Altezza',apothem:'Apotema'};
+function solidCatalog(){
+  const names=[],parts=[];
+  for(const [shape,model] of Object.entries(SOLID_MODELS)){
+    names.push({id:shape+':name',shape,answer:model.name,part:false});
+    const keys=model.type==='prism'?['vertex','edge','face','base','height']:
+      model.type==='pyramid'?['vertex','edge','face','base','height','apothem']:
+      model.type==='cylinder'?['base','height']:['vertex','base','height','apothem'];
+    for(const key of keys)parts.push({id:shape+':'+key,shape,key,answer:SOLID_PARTS[key],part:true});
+  }
+  return {names,parts};
+}
+function solidDrawing(card){
+  const m=SOLID_MODELS[card.shape],key=card.key,h=m.h;
+  const azDegrees={rhombus:14,parallelogram:19,trapezoid:6,triangle:44,rightTriangle:20,pentagon:23,hexagon:16}[m.base]||34;
+  const az=azDegrees*Math.PI/180,el=(m.base&&m.base!=='square'&&m.base!=='rectangle'?40:34)*Math.PI/180,ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);
+  const view=[sa*ce,-ca*ce,se];
+  const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,k)=>a.map(v=>v*k);
+  const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const mid=(a,b)=>mul(add(a,b),.5),unit=a=>mul(a,1/Math.hypot(...a));
+  // Proiezione ortografica: ogni spigolo verticale rimane verticale.
+  const project=([x,y,z])=>[ca*x+sa*y,se*(sa*x-ca*y)-ce*z];
+  const center=(z=0)=>[0,0,z],at=(p,z)=>[p[0],p[1],z],top=center(h);
+  const round=m.type==='cone'||m.type==='cylinder',prism=m.type==='prism';
+  const base=round?Array.from({length:96},(_,i)=>[m.r*Math.cos(i*Math.PI/48),m.r*Math.sin(i*Math.PI/48),0]):SOLID_BASES[m.base].map(p=>at(p,0));
+  const upper=base.map(p=>at(p,h));
+  const extent=[...base,...(prism||m.type==='cylinder'?upper:[top])].map(project);
+  const minX=Math.min(...extent.map(p=>p[0])),maxX=Math.max(...extent.map(p=>p[0]));
+  const minY=Math.min(...extent.map(p=>p[1])),maxY=Math.max(...extent.map(p=>p[1]));
+  const scale=Math.min(300/(maxX-minX),196/(maxY-minY));
+  const screen=p=>{const [x,y]=project(p);return [180+(x-(minX+maxX)/2)*scale,120+(y-(minY+maxY)/2)*scale]};
+  const xy=p=>screen(p).map(v=>v.toFixed(2)).join(',');
+  const pts=ps=>ps.map(xy).join(' ');
+  const poly=(ps,cls)=>'<polygon class="'+cls+'" points="'+pts(ps)+'"/>';
+  const line=(ps,cls)=>'<polyline class="'+cls+'" points="'+pts(ps)+'"/>';
+  const circle=(p,cls,r=5)=>{const [x,y]=screen(p);return '<circle class="'+cls+'" cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="'+r+'"/>'};
+  let svg='';
+  const markRight=(o,a,b)=>{
+    const u=mul(unit(sub(a,o)),.17),v=mul(unit(sub(b,o)),.17);
+    return line([add(o,u),add(add(o,u),v),add(o,v)],'solid-right');
+  };
+  if(!round){
+    const n=base.length,vertices=prism?[...base,...upper]:[...base,top],apex=n;
+    const faces=[{ids:Array.from({length:n},(_,i)=>n-1-i),base:true}];
+    if(prism)faces.push({ids:Array.from({length:n},(_,i)=>n+i),base:true});
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n;
+      faces.push({ids:prism?[i,j,j+n,i+n]:[i,j,apex],side:i});
+    }
+    for(const f of faces){
+      f.points=f.ids.map(i=>vertices[i]);
+      f.normal=unit(cross(sub(f.points[1],f.points[0]),sub(f.points[2],f.points[0])));
+      f.facing=dot(f.normal,view);
+    }
+    const visible=faces.filter(f=>f.facing>1e-8);
+    const sides=visible.filter(f=>!f.base).sort((a,b)=>b.facing-a.facing);
+    const face=sides[0],i=face.side,j=(i+1)%n;
+    for(const f of visible)svg+=poly(f.points,'solid-face '+(f.base?'solid-face-top':f===face?'solid-face-front':'solid-face-side'));
+    // Spigolo comune a due facce: continuo se almeno una faccia è visibile.
+    const edges=new Map();
+    for(const f of faces)for(let k=0;k<f.ids.length;k++){
+      const a=f.ids[k],b=f.ids[(k+1)%f.ids.length],id=[a,b].sort((a,b)=>a-b).join(':');
+      const old=edges.get(id);edges.set(id,{a,b,visible:(old?.visible||false)||f.facing>1e-8});
+    }
+    for(const e of edges.values())if(!e.visible)svg+=line([vertices[e.a],vertices[e.b]],'solid-hidden');
+    for(const e of edges.values())if(e.visible)svg+=line([vertices[e.a],vertices[e.b]],'solid-edge');
+    if(!card.part){
+      // Segni geometrici neutri sulla base: rendono non ambigui lati congruenti e angoli retti
+      // senza colorare alcuna parte come oggetto della domanda.
+      const ps=prism?upper:base;
+      const tick=(a,b,count)=>{
+        const [ax,ay]=screen(a),[bx,by]=screen(b),dx=bx-ax,dy=by-ay,d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d;
+        for(let k=0;k<count;k++){
+          const off=(k-(count-1)/2)*5,mx=(ax+bx)/2+off*ux,my=(ay+by)/2+off*uy;
+          svg+='<line class="solid-base-mark" x1="'+(mx-4*uy).toFixed(2)+'" y1="'+(my+4*ux).toFixed(2)+'" x2="'+(mx+4*uy).toFixed(2)+'" y2="'+(my-4*ux).toFixed(2)+'"/>';
+        }
+      };
+      if(['square','rhombus','triangle'].includes(m.base))for(let k=0;k<n;k++)tick(ps[k],ps[(k+1)%n],1);
+      if(['rectangle','parallelogram'].includes(m.base))for(let k=0;k<n;k++)tick(ps[k],ps[(k+1)%n],k%2+1);
+      if(['square','rectangle','rightTriangle'].includes(m.base))svg+=markRight(ps[0],ps[1],ps[n-1]);
+    }
+    if(key==='base'){
+      const ps=prism?upper:base;
+      svg+=poly(ps,'solid-accent-face');
+      for(let k=0;k<n;k++){
+        const a=k+(prism?n:0),b=(k+1)%n+(prism?n:0),e=edges.get([a,b].sort((a,b)=>a-b).join(':'));
+        svg+=line([vertices[a],vertices[b]],'solid-accent-outline'+(e.visible?'':' solid-accent-hidden'));
+      }
+    }
+    if(key==='face')svg+=poly(face.points,'solid-accent-face solid-accent-boundary');
+    if(key==='vertex')svg+=circle(prism?upper[i]:top,'solid-accent-point',6);
+    if(key==='edge')svg+=line(prism?[upper[i],upper[j]]:[base[i],top],'solid-accent-line');
+    if(key==='height'){
+      const foot=prism?mul(base.reduce(add,[0,0,0]),1/n):center();
+      const high=at(foot,h),toward=mid(base[i],base[j]);
+      svg+=line([foot,toward],'solid-guide')+markRight(foot,toward,high);
+      svg+=line([foot,high],'solid-accent-line solid-interior')+circle(foot,'solid-center',2.5);
+    }
+    if(key==='apothem'){
+      // Piede della perpendicolare dal centro della base al lato della faccia.
+      const a=base[i],b=base[j],d=sub(b,a),foot=add(a,mul(d,-dot(a,d)/dot(d,d)));
+      svg+=markRight(foot,a,top)+line([foot,top],'solid-accent-line');
+    }
+  }else{
+    // Circonferenza nel sistema orientato verso l'osservatore.
+    const rim=(t,z)=>[m.r*(ca*Math.cos(t)+sa*Math.sin(t)),m.r*(sa*Math.cos(t)-ca*Math.sin(t)),z];
+    const arc=(from,to,z)=>Array.from({length:65},(_,i)=>rim(from+(to-from)*i/64,z));
+    const full=z=>arc(0,2*Math.PI,z);
+    if(m.type==='cylinder'){
+      const front=arc(0,Math.PI,0),back=arc(Math.PI,2*Math.PI,0);
+      svg+=poly([...front,...arc(Math.PI,0,h)],'solid-face solid-face-front');
+      svg+=line(back,'solid-hidden')+line(front,'solid-edge');
+      svg+=line([rim(0,0),rim(0,h)],'solid-edge')+line([rim(Math.PI,0),rim(Math.PI,h)],'solid-edge');
+      svg+=poly(full(h),'solid-face solid-face-top')+line(full(h),'solid-edge');
+      if(key==='base')svg+=poly(full(h),'solid-accent-face solid-accent-boundary');
+    }else{
+      // Generatrici tangenti alla proiezione ellittica della base.
+      const tangent=Math.asin(m.r*se/(h*ce)),from=-tangent,to=Math.PI+tangent;
+      svg+=poly([top,...arc(from,to,0)],'solid-face solid-face-front');
+      svg+=line(arc(to,2*Math.PI+from,0),'solid-hidden')+line(arc(from,to,0),'solid-edge');
+      svg+=line([rim(from,0),top,rim(to,0)],'solid-edge');
+      if(key==='base'){
+        svg+=poly(full(0),'solid-accent-face')+line(arc(from,to,0),'solid-accent-outline')+line(arc(to,2*Math.PI+from,0),'solid-accent-outline solid-accent-hidden');
+      }
+      if(key==='vertex')svg+=circle(top,'solid-accent-point',6);
+      if(key==='apothem'){
+        const foot=rim(Math.PI/4,0);
+        svg+=line([foot,top],'solid-accent-line');
+      }
+    }
+    if(key==='height'){
+      const toward=rim(Math.PI/5,0);
+      svg+=line([center(),toward],'solid-guide')+markRight(center(),toward,top);
+      svg+=line([center(),top],'solid-accent-line solid-interior')+circle(center(),'solid-center',2.5);
+    }
+  }
+  return '<svg class="solid-svg" viewBox="0 0 360 240" role="img" aria-label="Solido geometrico da riconoscere">'+svg+'</svg>';
+}
+function buildSolidRecognitionPlan(){
+  const {names,parts}=solidCatalog(),picked=[],used=new Set();
+  // Cinque nomi: in ogni gara compaiono scatole, prismi, piramidi e solidi di rotazione.
+  for(const group of ['box','prism','pyramid','round']){
+    const card=pick(names.filter(c=>SOLID_MODELS[c.shape].group===group));
+    picked.push(card);used.add(card.shape);
+  }
+  const fifth=pick(names.filter(c=>!used.has(c.shape)&&!picked.some(p=>p.answer===c.answer)));picked.push(fifth);used.add(fifth.shape);
+  // Cinque parti di tipo diverso, su modelli non ancora comparsi. I tipi più
+  // vincolati (apotema) vengono assegnati prima; l'ordine finale è casuale.
+  const partKeys=shuffled(Object.keys(SOLID_PARTS)).slice(0,5);
+  partKeys.sort((a,b)=>parts.filter(c=>c.key===a).length-parts.filter(c=>c.key===b).length);
+  for(const key of partKeys){
+    const fresh=parts.filter(c=>c.key===key&&!used.has(c.shape));
+    if(!fresh.length)throw Error('Catalogo SOLIDI insufficiente');
+    const card=pick(fresh);
+    picked.push(card);used.add(card.shape);
+  }
+  return shuffled(picked).map(card=>({
+    id:card.id,card,html:'<span class="geo-question-title">Come si chiama?</span>',
+    hint:card.part?'Nomina la parte evidenziata in arancione.':'Nomina il solido, specificando la base per prismi e piramidi.',
+    speak:'Come si chiama?',oral:true,geometry:true,teacherFormula:true,correctText:card.answer,solution:card.answer,svg:solidDrawing(card)
+  }));
+}
+
 function primeFactorization(n){
   const factors=[];
   let rest=n;
@@ -431,6 +628,11 @@ function renderHome(){
       card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn factor-open ${r?'has-record':''}" data-kind="factor" data-level="0" title="${title}">1–100 · GIOCA</button></div>`;
       els.grid.appendChild(card);return;
     }
+    if(kind==='solidFormulas'){
+      const hasRecord=d.levels.some((_,i)=>getRecord(kind,i));
+      card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn solid-open ${hasRecord?'has-record':''}" aria-label="Configura Formule Solidi">SCEGLI LA PROVA</button></div>`;
+      els.grid.appendChild(card);return;
+    }
     if(kind==='plusMinus'){
       const hasRecord=d.levels.some((_,i)=>getRecord(kind,i));
       card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn pm-open ${hasRecord?'has-record':''}" aria-label="Configura PIÙoMENO!">SCEGLI LA PROVA</button></div>`;
@@ -485,6 +687,13 @@ function refreshPmSetup(){
 }
 function openPmModal(){refreshPmSetup();els.pmModal.classList.remove('hidden')}
 function closePmModal(){els.pmModal.classList.add('hidden')}
+function solidSelection(){return Number(els.solidForm.querySelector('input[name="solidMode"]:checked').value)}
+function refreshSolidSetup(){
+  const r=getRecord('solidFormulas',solidSelection());
+  els.solidRecord.textContent=r?`Migliore: ${r.bestScore||0}/10 · velocità ${r.bestSpeed||0}/10${r.bestTime!=null?' · '+fmtTime(r.bestTime):''}`:'Nessun record per questa prova';
+}
+function openSolidModal(){refreshSolidSetup();els.solidModal.classList.remove('hidden')}
+function closeSolidModal(){els.solidModal.classList.add('hidden')}
 function openCriteriaModal(){els.criteriaModal.classList.remove('hidden')}
 function closeCriteriaModal(){els.criteriaModal.classList.add('hidden')}
 function openPrimeModal(){els.primeModal.classList.remove('hidden')}
@@ -548,6 +757,18 @@ function buildPolygonFormulaPlan(lv){
   if(pool.length<TOTAL_QUESTIONS)throw Error('Catalogo formule dei poligoni insufficiente');
   return shuffled(pool).slice(0,TOTAL_QUESTIONS);
 }
+function buildSolidFormulaPlan(lv){
+  const pool=lv.solids.flatMap(solid=>['Area laterale','Area totale','Volume'].map(request=>{
+    const solution=SOLID_FORMULAS[solid][request];
+    const label=request==='Volume'?request:request.replace('Area','Superficie');
+    const name=solid==='piramide'?'piramide retta':solid==='parallelepipedo'?'parallelepipedo rettangolo':solid;
+    const article=solid==='piramide'?'della':'del';
+    return {id:solid+':'+request,html:`<span class="oral-formula-question">${esc(label.toUpperCase())}<small>${article}</small>${esc(name.toUpperCase())}</span>`,
+      speak:`Formula ${label.toLowerCase()} ${article} ${name}`,hint:'Di’ la formula ad alta voce, poi premi “Ho risposto”',oral:true,correctText:solution,
+      solution:`${label} ${article} ${name}: ${solution}`,teacherFormula:true};
+  }));
+  return shuffled(pool).slice(0,TOTAL_QUESTIONS);
+}
 function buildQuestion(kind,level){
   const lv=DISCIPLINES[kind].levels[level];
   if(kind==='polygons')return game?.geometryQuestions?.[game.index]||buildGeometryPlan(level)[0];
@@ -595,10 +816,7 @@ function buildQuestion(kind,level){
     return {html:'<span class="prime-question-title">TOCCA I NUMERI PRIMI</span>',speak:'Seleziona tutti i numeri primi',hint:'Seleziona tutti e soli i numeri primi, poi premi CONFERMA',primeRecognition:true,numbers,primes,correctText:primes.join(', ')};
   }
   if(kind==='polygonFormulas')return game?.polygonFormulaQuestions?.[game.index]||buildPolygonFormulaPlan(lv)[0];
-  if(kind==='solidFormulas'){
-    const solid=pick(lv.solids),request=pick(['Area laterale','Area totale','Volume']),solution=SOLID_FORMULAS[solid][request];
-    return {html:`<span class="oral-formula-question">${esc(request.toUpperCase())}<small>del</small>${esc(solid.toUpperCase())}</span>`,speak:`Formula ${request.toLowerCase()} del ${solid}`,hint:'Di’ la formula ad alta voce, poi premi “Ho risposto”',oral:true,correctText:solution,solution:`${request} del ${solid}: ${solution}`,teacherFormula:true};
-  }
+  if(kind==='solidFormulas')return game?.solidQuestions?.[game.index]||(lv.mode==='recognition'?buildSolidRecognitionPlan():buildSolidFormulaPlan(lv))[0];
   if(kind==='pythagoras'){
     if(level===0){
       const c1=randInt(1,10),c2=randInt(1,10),rad=c1*c1+c2*c2;
@@ -628,12 +846,15 @@ function startGame(kind,level){
   game={kind,level,index:0,correct:0,wrong:0,responseTimes:[],speedPenalty:0,question:null,qStart:0,locked:false,oralFrozen:null,currentWarningLevel:-1,questionReady:false,divPoints:0,divFalsePos:0,divMissed:0,selectedDivisors:new Set(),primePoints:0,primeFalsePos:0,primeMissed:0,selectedPrimeNumbers:new Set()};
   if(kind==='polygonFormulas')game.polygonFormulaQuestions=buildPolygonFormulaPlan(lv);
   if(kind==='polygons')game.geometryQuestions=buildGeometryPlan(level);
-  els.gameScreen.classList.toggle('geometry-game',kind==='polygons');
+  const solidRecognition=kind==='solidFormulas'&&lv.mode==='recognition';
+  if(kind==='solidFormulas')game.solidQuestions=solidRecognition?buildSolidRecognitionPlan():buildSolidFormulaPlan(lv);
+  els.gameScreen.classList.toggle('geometry-game',kind==='polygons'||solidRecognition);
+  els.gameScreen.classList.toggle('solid-geometry-game',solidRecognition);
   if(kind==='factor')game.factorQuestions=buildFactorPlan(lv);
   if(kind==='plusMinus')game.pmQuestions=buildPlusMinusPlan(lv);
   els.gameScreen.classList.toggle('factor-game',kind==='factor');
-  els.teacherCorrectBtn.textContent=kind==='polygons'?'✓ GIUSTA':kind==='factor'?'✓ GIUSTO':'✓ CORRETTA';
-  els.teacherWrongBtn.textContent=kind==='polygons'?'✕ SBAGLIATA':kind==='factor'?'✕ SBAGLIATO':'✕ ERRATA';
+  els.teacherCorrectBtn.textContent=(kind==='polygons'||solidRecognition)?'✓ GIUSTA':kind==='factor'?'✓ GIUSTO':'✓ CORRETTA';
+  els.teacherWrongBtn.textContent=(kind==='polygons'||solidRecognition)?'✕ SBAGLIATA':kind==='factor'?'✕ SBAGLIATO':'✕ ERRATA';
   const relative=kind==='plusMinus'&&lv.number===3;
   els.gameScreen.classList.toggle('pm-game',kind==='plusMinus');
   els.answerForm.classList.toggle('pm-sign-mode',relative);
@@ -666,6 +887,7 @@ function introFor(kind,level){
   const map={sums:'alleniamo le somme',tables:'ripassiamo le tabelline',multiplications:'affrontiamo le moltiplicazioni',squares:'eleviamo al quadrato',gcd:'calcoliamo il Massimo Comune Divisore',lcm:'calcoliamo il minimo comune multiplo',divisibility:'alleniamo i criteri di divisibilità',primeRecognition:'riconosciamo i numeri primi',percent:'alleniamo le percentuali',segments:'affrontiamo i problemi sui segmenti',pythagoras:'alleniamo il Teorema di Pitagora',polygonFormulas:'ripassiamo le formule dei poligoni',solidFormulas:'ripassiamo le formule dei solidi',fractionSums:'sommiamo le frazioni',fractionProducts:'moltiplichiamo le frazioni'};
   const lv=DISCIPLINES[kind].levels[level];
   if(kind==='polygons')return `${n}, benvenuto a Poligoni! Livello ${level+1}. ${level===0?'Riconosci il nome della figura.':'Riconosci il nome della figura oppure del segmento evidenziato.'} Rispondi a voce e premi ho risposto. Iniziamo!`;
+  if(kind==='solidFormulas')return lv.mode==='recognition'?`${n}, riconosci il solido oppure la parte evidenziata. Rispondi a voce e premi ho risposto. Iniziamo!`:`${n}, ripassiamo le formule delle superfici e dei volumi dei solidi. Iniziamo!`;
   if(kind==='factor')return `${n}, benvenuto a Factor! Scomponi in fattori primi dieci numeri da uno a cento. Quando hai risposto, ferma il cronometro. Iniziamo!`;
   if(kind==='plusMinus')return `${n}, benvenuto a Più o Meno! ${lv.mode==='plus'?'Alleniamo le somme':lv.mode==='minus'?'Alleniamo le sottrazioni':'Alleniamo somme e sottrazioni'}. Livello ${lv.number}${lv.number===3?', numeri relativi':''}. Iniziamo!`;
   return `${n}, ${map[kind]}. Livello ${lv.number??level+1}. Iniziamo!`;
@@ -953,7 +1175,7 @@ function finishPrimeRecognition(){
   els.resultNextBtn.classList.toggle('hidden',!(passed&&hasNext));
   els.resultModal.classList.remove('hidden');renderHome();
 }
-function hasNextLevel(){return game.kind==='plusMinus'?DISCIPLINES.plusMinus.levels[game.level].number<3:game.level<DISCIPLINES[game.kind].levels.length-1}
+function hasNextLevel(){return game.kind==='solidFormulas'?false:game.kind==='plusMinus'?DISCIPLINES.plusMinus.levels[game.level].number<3:game.level<DISCIPLINES[game.kind].levels.length-1}
 function finishGame(){
   if(game?.kind==='divisibility'){finishDivisibility();return}
   if(game?.kind==='primeRecognition'){finishPrimeRecognition();return}
@@ -967,7 +1189,7 @@ function finishGame(){
   const passed=score===10&&speed===10;
   els.resultScore.textContent=score;els.resultTime.textContent=fmtTime(total);els.resultAvg.textContent=fmtTime(avg);els.resultSpeed.textContent=`${speed}/10`;els.resultRecord.textContent=rec.bestTime!=null?fmtTime(rec.bestTime):'—';
   els.resultMascot.src=score===10?'assets/solly/vittoria.png':score>=7?'assets/solly/sorpreso.png':'assets/solly/triste.png';
-  if(passed){els.resultTitle.textContent=newRecord?'Nuovo record!':'Prova superata!';els.resultMessage.textContent=(game.kind==='plusMinus'||game.kind==='factor'||game.kind==='polygons')&&!hasNextLevel()?'10/10 e velocità perfetta: prova completata!':'10/10 e velocità perfetta: puoi passare al livello successivo.';tone('win')}
+  if(passed){els.resultTitle.textContent=newRecord?'Nuovo record!':'Prova superata!';els.resultMessage.textContent=(game.kind==='plusMinus'||game.kind==='factor'||game.kind==='polygons'||game.kind==='solidFormulas')&&!hasNextLevel()?'10/10 e velocità perfetta: prova completata!':'10/10 e velocità perfetta: puoi passare al livello successivo.';tone('win')}
   else if(score===10){els.resultTitle.textContent='Precisione perfetta!';els.resultMessage.textContent='10/10: adesso prova a essere ancora più veloce.'}
   else{els.resultTitle.textContent='Continua ad allenarti!';els.resultMessage.textContent=`Hai totalizzato ${score}/10. Un’altra prova e si riparte.`}
   const hasNext=hasNextLevel();
@@ -1022,7 +1244,7 @@ function toggleTheme(){appState.theme=appState.theme==='dark'?'light':'dark';sav
 function toggleSound(){appState.sound=!appState.sound;saveState();updateSound();if(!appState.sound)speechSynthesis?.cancel?.();else tone('good')}
 async function toggleFullscreen(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch{}}
 
-els.grid.addEventListener('click',e=>{if(Date.now()<suppressLevelClickUntil)return;const pm=e.target.closest('.pm-open');if(pm){openPmModal();return}const c=e.target.closest('.criteria-btn');if(c){openCriteriaModal();return}const p=e.target.closest('.prime-list-btn');if(p){openPrimeModal();return}const b=e.target.closest('.level-btn');if(b)startGame(b.dataset.kind,Number(b.dataset.level))});
+els.grid.addEventListener('click',e=>{if(Date.now()<suppressLevelClickUntil)return;const pm=e.target.closest('.pm-open');if(pm){openPmModal();return}if(e.target.closest('.solid-open')){openSolidModal();return}const c=e.target.closest('.criteria-btn');if(c){openCriteriaModal();return}const p=e.target.closest('.prime-list-btn');if(p){openPrimeModal();return}const b=e.target.closest('.level-btn');if(b)startGame(b.dataset.kind,Number(b.dataset.level))});
 els.grid.addEventListener('pointerdown',beginLongPress);
 els.grid.addEventListener('pointermove',trackLongPress);
 els.grid.addEventListener('pointerup',cancelLongPress);
@@ -1034,6 +1256,10 @@ els.reorderEndBtn.addEventListener('click',()=>moveDisciplineBefore(null));
 els.closeReorderBtn.addEventListener('click',closeReorderModal);
 els.reorderModal.addEventListener('click',e=>{if(e.target===els.reorderModal)closeReorderModal()});
 els.answerForm.addEventListener('submit',e=>{e.preventDefault();submitAutomatic()});
+els.solidForm.addEventListener('change',refreshSolidSetup);
+els.solidForm.addEventListener('submit',e=>{e.preventDefault();const i=solidSelection();closeSolidModal();startGame('solidFormulas',i)});
+els.closeSolidBtn.addEventListener('click',closeSolidModal);
+els.solidModal.addEventListener('click',e=>{if(e.target===els.solidModal)closeSolidModal()});
 els.pmForm.addEventListener('change',refreshPmSetup);
 els.pmForm.addEventListener('submit',e=>{e.preventDefault();const i=pmSelection();if(i<0)return;closePmModal();startGame('plusMinus',i)});
 els.closePmBtn.addEventListener('click',closePmModal);
