@@ -192,6 +192,32 @@
     </div>
   </div>
 
+  <div id="polygonModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="polygonTitle">
+    <div class="modal pm-modal solid-modal polygon-modal">
+      <button id="closePolygonBtn" class="modal-close" type="button" aria-label="Chiudi">×</button>
+      <img class="pm-mascot" src="assets/solly/normal.png" alt="Solly">
+      <h2 id="polygonTitle">POLIGONI</h2>
+      <form id="polygonForm">
+        <fieldset><legend>Scegli la prova</legend><div class="solid-choices">
+          <label><input type="radio" name="polygonMode" value="polygonFormulas" checked><span><strong>FORMULE</strong><small>Area e perimetro</small></span></label>
+          <label><input type="radio" name="polygonMode" value="polygons"><span><strong>RICONOSCIMENTO</strong><small>Nomi dei poligoni e delle parti evidenziate</small></span></label>
+        </div></fieldset>
+        <fieldset id="polygonFormulaLevels"><legend>Scegli il livello</legend><div class="solid-choices polygon-levels">
+          <label><input type="radio" name="polygonFormulaLevel" value="0" checked><span><strong>L1</strong><small>Triangoli e quadrilateri</small></span></label>
+          <label><input type="radio" name="polygonFormulaLevel" value="1"><span><strong>L2</strong><small>Come L1, più cerchio, pentagono ed esagono</small></span></label>
+        </div></fieldset>
+        <fieldset id="polygonRecognitionLevels" class="hidden" disabled><legend>Scegli il livello</legend><div class="solid-choices polygon-levels">
+          <label><input type="radio" name="polygonRecognitionLevel" value="0" checked><span><strong>L1</strong><small>Solo nomi dei poligoni</small></span></label>
+          <label><input type="radio" name="polygonRecognitionLevel" value="1"><span><strong>L2</strong><small>Nomi e segmenti evidenziati</small></span></label>
+          <label><input type="radio" name="polygonRecognitionLevel" value="2"><span><strong>L3</strong><small>Come L2, con rotazioni casuali</small></span></label>
+        </div></fieldset>
+        <div class="pm-preview"><span id="polygonRecord"></span></div>
+        <button class="primary-btn wide" type="submit">ENTRA IN PISTA!</button>
+        <small>10 quesiti diversi a tempo</small>
+      </form>
+    </div>
+  </div>
+
   <div id="solidModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="solidTitle">
     <div class="modal pm-modal solid-modal">
       <button id="closeSolidBtn" class="modal-close" type="button" aria-label="Chiudi">×</button>
@@ -237,17 +263,16 @@
       <p><strong>MATLETICA</strong> riunisce in un'unica palestra le esercitazioni di calcolo mentale e rapido progettate originariamente in Scratch.</p>
       <p>Ogni prova contiene 10 quesiti. Conta sia la precisione sia la rapidità: Solly e Gabby ti tengono d'occhio.</p>
       <div class="info-box"><strong>Modalità scuola</strong><br>Con <em>Nuovo Matleta</em> puoi cambiare rapidamente alunno senza cancellare i record già memorizzati per quel nome.</div>
-      <div class="info-box"><strong>Prove orali</strong><br>Pitagora, FACTOR, POLIGONI! e le formule di poligoni e solidi si svolgono a voce: dopo “Ho risposto” compare la soluzione per l'insegnante, che assegna ✓ corretta oppure ✕ errata.</div>
+      <div class="info-box"><strong>Prove orali</strong><br>Pitagora, FACTOR, POLIGONI e le prove dei solidi si svolgono a voce: dopo “Ho risposto” compare la soluzione per l'insegnante, che assegna ✓ corretta oppure ✕ errata.</div>
       <div class="info-box"><strong>Divisibilità</strong><br>Seleziona tutti i divisori corretti tra 2, 3, 5, 7, 11, 13 e 17. Il punteggio combina precisione e velocità; dalla Home puoi aprire la scheda CRITERI per il ripasso.</div>
       <div class="info-box"><strong>Numeri primi</strong><br>In ogni schermata seleziona tutti e soli i numeri primi. I tre livelli aumentano il numero di elementi e arrivano progressivamente fino a 37.</div>
       <p class="credits">Ideazione, prove e progetti Scratch originali: <strong>Flavio Naretti</strong>.<br>Trasposizione e sviluppo PWA realizzati con ChatGPT / OpenAI.</p>
       <div class="info-box"><strong>Riordino delle sezioni</strong><br>Tieni premuta una scheda nella Home e scegli davanti a quale sezione inserirla. L’ordine resta memorizzato su questo dispositivo.</div>
       <div class="info-box"><strong>PIÙoMENO!</strong><br>Somme, sottrazioni o entrambe, su tre livelli, fino ai numeri relativi. I record delle nove combinazioni sono separati.</div>
       <div class="info-box"><strong>FACTOR</strong><br>Scomponi in fattori primi dieci numeri distinti da 1 a 100. Premi HO RISPOSTO per fermare il cronometro e vedere la soluzione; l'insegnante assegna GIUSTO o SBAGLIATO. Ricorda: 1 non ha fattori primi e un numero primo ha come unico fattore primo se stesso.</div>
-      <div class="info-box"><strong>POLIGONI!</strong><br>Dieci schede diverse, con la domanda “Come si chiama?”. L1: solo nomi delle figure. L2: nomi delle figure e dei segmenti evidenziati in arancione. L3: come L2, con rotazioni casuali. Tutti i livelli comprendono triangoli, quadrilateri e poligoni regolari. Per classificare i triangoli, osserva l'indicazione “rispetto ai lati” o “rispetto agli angoli”. Per i quadrilateri è richiesto il nome specifico. L'insegnante può accettare denominazioni equivalenti.</div>
-      <div class="info-box"><strong>Formule dei poligoni</strong><br>Dieci quesiti distinti per gara: area e perimetro di una stessa figura sono due domande diverse. Le formule del deltoide sono disponibili in entrambi i livelli.</div>
+      <div class="info-box"><strong>POLIGONI</strong><br>Scegli fra due prove. <strong>Formule:</strong> area e perimetro, su due livelli. Le formule del deltoide sono presenti in entrambi. Area e perimetro di una stessa figura sono quesiti distinti. <strong>Riconoscimento:</strong> dieci schede diverse, con la domanda “Come si chiama?”. L1: solo nomi delle figure. L2: nomi delle figure e dei segmenti evidenziati in arancione. L3: come L2, con rotazioni casuali. Tutti e tre i livelli di riconoscimento comprendono triangoli, quadrilateri e poligoni regolari. Per classificare i triangoli osserva l'indicazione “rispetto ai lati” o “rispetto agli angoli”. Per i quadrilateri è richiesto il nome specifico. L'insegnante può accettare denominazioni equivalenti. I record delle cinque combinazioni sono separati.</div>
       <div class="info-box"><strong>Formule dei solidi</strong><br>Scegli fra le formule di superficie laterale, superficie totale e volume, oppure il riconoscimento visivo. In questa seconda prova indica il nome del solido (per prismi e piramidi specifica la forma della base) o della parte evidenziata in arancione. Le linee tratteggiate mostrano gli spigoli nascosti o i segmenti interni. I record delle due prove sono separati; dieci quesiti diversi per gara.</div>
-      <p class="version">MATLETICA v1.13</p>
+      <p class="version">MATLETICA v1.14</p>
     </div>
   </div>
 

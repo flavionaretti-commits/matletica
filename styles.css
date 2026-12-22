@@ -202,10 +202,10 @@ html[data-theme="dark"] .geo-highlight{stroke:#ffb447}
 @media(prefers-reduced-motion:reduce){.geometry-game .solly-game{animation:none!important}}
 
 /* MATLETICA v1.13 — due prove per i solidi e disegni geometrici in assonometria. */
-.solid-open{width:100%;font-size:12px}
-#solidForm{display:grid;gap:12px;margin-top:12px}
-#solidForm fieldset{margin:0;padding:0;border:0;min-width:0}
-#solidForm legend{font-size:13px;font-weight:900;margin:0 auto 8px}
+.solid-open,.polygon-open{width:100%;font-size:12px}
+#solidForm,#polygonForm{display:grid;gap:12px;margin-top:12px}
+#solidForm fieldset,#polygonForm fieldset{margin:0;padding:0;border:0;min-width:0}
+#solidForm legend,#polygonForm legend{font-size:13px;font-weight:900;margin:0 auto 8px}
 .solid-choices{display:grid;gap:8px;text-align:left}
 .solid-choices label{display:block;position:relative;cursor:pointer}
 .solid-choices input{position:absolute;opacity:0;width:1px;height:1px}
@@ -214,7 +214,10 @@ html[data-theme="dark"] .geo-highlight{stroke:#ffb447}
 .solid-choices small{font-weight:650;font-size:12px;color:var(--muted)}
 .solid-choices input:checked+span{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,var(--panel))}
 .solid-choices input:focus-visible+span{outline:3px solid var(--primary);outline-offset:2px}
-#solidRecord,#solidForm>small{font-size:11px;font-weight:800;color:var(--muted)}
+#solidRecord,#solidForm>small,#polygonRecord,#polygonForm>small{font-size:11px;font-weight:800;color:var(--muted)}
+.polygon-levels{gap:5px}
+.polygon-levels label span{grid-template-columns:32px 1fr;align-items:center;gap:8px;padding:8px 12px;min-height:44px}
+@media(max-height:620px){#polygonForm{gap:8px}.polygon-modal .solid-choices label span{padding:7px 10px}.polygon-modal .pm-mascot{height:32px}}
 .solid-geometry-game .question-card{width:min(560px,82%);max-width:82%}
 .solid-geometry-game .question-hint{max-width:100%;font-size:clamp(10px,1.7vw,15px)}
 .solid-geometry-game .solution-reveal{font-size:clamp(15px,2.4vw,25px);text-wrap:balance}

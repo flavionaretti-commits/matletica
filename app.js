@@ -12,7 +12,7 @@ const PM_LEVELS=[
   {number:3,description:'Numeri relativi',thresholds:[7,13,21],warningWaits:[5,7,2]}
 ];
 const DISCIPLINES={
-  polygons:{title:'POLIGONI!',icon:'⬡',sub:'Figure e segmenti',color:'#287aab',oral:true,levels:[
+  polygons:{title:'POLIGONI',icon:'⬡',sub:'Formule e riconoscimento',color:'#287aab',oral:true,levels:[
     {label:'L1 · Nomi dei poligoni',thresholds:[5,9,15],warningWaits:[4,6,2],speedPenalties:[0,1,3]},
     {label:'L2 · Figure e segmenti',thresholds:[7,12,20],warningWaits:[5,8,2],speedPenalties:[0,1,3]},
     {label:'L3 · Figure ruotate',thresholds:[8,14,22],warningWaits:[6,8,2],speedPenalties:[0,1,3]}
@@ -69,7 +69,7 @@ const DISCIPLINES={
     {label:'Livello 1',thresholds:[10,20,25],warningWaits:[10,5,2],speedPenalties:[0,1,3],hidden:'hyp'},
     {label:'Livello 2',thresholds:[10,20,25],warningWaits:[10,5,2],speedPenalties:[0,1,3],hidden:'cat'}
   ]},
-  polygonFormulas:{title:'Formule · Poligoni',icon:'▱',sub:'Area e perimetro',color:'#0f8f73',oral:true,levels:[
+  polygonFormulas:{title:'POLIGONI',icon:'▱',sub:'Area e perimetro',color:'#0f8f73',oral:true,levels:[
     {label:'Livello 1',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],shapes:['triangolo scaleno','triangolo isoscele','triangolo equilatero','triangolo rettangolo','quadrato','deltoide','rombo','parallelogramma','trapezio scaleno','trapezio isoscele','trapezio rettangolo','rettangolo']},
     {label:'Livello 2',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],shapes:['triangolo scaleno','triangolo isoscele','triangolo equilatero','triangolo rettangolo','quadrato','deltoide','rombo','parallelogramma','trapezio scaleno','trapezio isoscele','trapezio rettangolo','rettangolo','cerchio','esagono','pentagono']}
   ]},
@@ -86,6 +86,9 @@ const DISCIPLINES={
     {label:'Livello 2',num:[1,10],den:[1,10],thresholds:[8,12,20],warningWaits:[4,8,2],speedPenalties:[1,2,3]}
   ]}
 };
+
+// Le due prove POLIGONI conservano le chiavi originali di record e cronologia.
+const HOME_DISCIPLINES=Object.keys(DISCIPLINES).filter(kind=>kind!=='polygonFormulas');
 
 const els={
   homeScreen:$('#homeScreen'),gameScreen:$('#gameScreen'),grid:$('#disciplineGrid'),
@@ -104,6 +107,7 @@ const els={
   criteriaModal:$('#criteriaModal'),closeCriteriaBtn:$('#closeCriteriaBtn'),
   primeModal:$('#primeModal'),closePrimeBtn:$('#closePrimeBtn'),
   pmModal:$('#pmModal'),pmForm:$('#pmForm'),pmPreview:$('#pmPreview'),pmRecord:$('#pmRecord'),closePmBtn:$('#closePmBtn'),pmSignBtn:$('#pmSignBtn'),
+  polygonModal:$('#polygonModal'),polygonForm:$('#polygonForm'),polygonFormulaLevels:$('#polygonFormulaLevels'),polygonRecognitionLevels:$('#polygonRecognitionLevels'),polygonRecord:$('#polygonRecord'),closePolygonBtn:$('#closePolygonBtn'),
   solidModal:$('#solidModal'),solidForm:$('#solidForm'),solidRecord:$('#solidRecord'),closeSolidBtn:$('#closeSolidBtn'),
   infoModal:$('#infoModal'),closeInfoBtn:$('#closeInfoBtn'),
   reorderModal:$('#reorderModal'),reorderTitle:$('#reorderTitle'),reorderText:$('#reorderText'),reorderOptions:$('#reorderOptions'),reorderEndBtn:$('#reorderEndBtn'),closeReorderBtn:$('#closeReorderBtn')
@@ -124,15 +128,16 @@ let longPressTimer=0;
 let longPressStart=null;
 let suppressLevelClickUntil=0;
 
-function defaultState(){return {theme:'light',sound:true,currentAthlete:'',athletes:{},disciplineOrder:Object.keys(DISCIPLINES)}}
+function defaultState(){return {theme:'light',sound:true,currentAthlete:'',athletes:{},disciplineOrder:[...HOME_DISCIPLINES]}}
 function loadState(){
   try{return {...defaultState(),...JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')}}catch{return defaultState()}
 }
 function saveState(){localStorage.setItem(STORAGE_KEY,JSON.stringify(appState))}
 function getDisciplineOrder(){
-  const valid=Object.keys(DISCIPLINES),seen=new Set(),saved=Array.isArray(appState.disciplineOrder)?appState.disciplineOrder:[];
+  const valid=HOME_DISCIPLINES,seen=new Set(),saved=Array.isArray(appState.disciplineOrder)?appState.disciplineOrder:[];
   const order=[];
-  saved.forEach(k=>{if(DISCIPLINES[k]&&!seen.has(k)){seen.add(k);order.push(k)}});
+  // Riunisci le vecchie schede nella posizione della prima delle due, senza spostare le altre.
+  saved.forEach(oldKind=>{const k=oldKind==='polygonFormulas'?'polygons':oldKind;if(valid.includes(k)&&!seen.has(k)){seen.add(k);order.push(k)}});
   valid.forEach(k=>{if(!seen.has(k)){seen.add(k);order.push(k)}});
   if(JSON.stringify(order)!==JSON.stringify(saved)){appState.disciplineOrder=order;saveState()}
   return order;
@@ -628,6 +633,11 @@ function renderHome(){
       card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn factor-open ${r?'has-record':''}" data-kind="factor" data-level="0" title="${title}">1–100 · GIOCA</button></div>`;
       els.grid.appendChild(card);return;
     }
+    if(kind==='polygons'){
+      const hasRecord=['polygonFormulas','polygons'].some(k=>DISCIPLINES[k].levels.some((_,i)=>getRecord(k,i)));
+      card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn polygon-open ${hasRecord?'has-record':''}" aria-label="Configura POLIGONI">SCEGLI LA PROVA</button></div>`;
+      els.grid.appendChild(card);return;
+    }
     if(kind==='solidFormulas'){
       const hasRecord=d.levels.some((_,i)=>getRecord(kind,i));
       card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn solid-open ${hasRecord?'has-record':''}" aria-label="Configura Formule Solidi">SCEGLI LA PROVA</button></div>`;
@@ -687,6 +697,23 @@ function refreshPmSetup(){
 }
 function openPmModal(){refreshPmSetup();els.pmModal.classList.remove('hidden')}
 function closePmModal(){els.pmModal.classList.add('hidden')}
+function polygonSelection(){
+  const kind=els.polygonForm.querySelector('input[name="polygonMode"]:checked').value;
+  const name=kind==='polygonFormulas'?'polygonFormulaLevel':'polygonRecognitionLevel';
+  const level=Number(els.polygonForm.querySelector('input[name="'+name+'"]:checked').value);
+  return {kind,level};
+}
+function refreshPolygonSetup(){
+  const {kind,level}=polygonSelection(),formulas=kind==='polygonFormulas';
+  els.polygonFormulaLevels.classList.toggle('hidden',!formulas);
+  els.polygonFormulaLevels.disabled=!formulas;
+  els.polygonRecognitionLevels.classList.toggle('hidden',formulas);
+  els.polygonRecognitionLevels.disabled=formulas;
+  const r=getRecord(kind,level);
+  els.polygonRecord.textContent=r?`Migliore: ${r.bestScore||0}/10 · velocità ${r.bestSpeed||0}/10${r.bestTime!=null?' · '+fmtTime(r.bestTime):''}`:'Nessun record per questa prova';
+}
+function openPolygonModal(){refreshPolygonSetup();els.polygonModal.classList.remove('hidden')}
+function closePolygonModal(){els.polygonModal.classList.add('hidden')}
 function solidSelection(){return Number(els.solidForm.querySelector('input[name="solidMode"]:checked').value)}
 function refreshSolidSetup(){
   const r=getRecord('solidFormulas',solidSelection());
@@ -860,7 +887,7 @@ function startGame(kind,level){
   els.answerForm.classList.toggle('pm-sign-mode',relative);
   els.pmSignBtn.classList.toggle('hidden',!relative);
   els.answerInput.inputMode=kind==='plusMinus'?'numeric':'decimal';
-  els.gameTitle.textContent=d.title;els.gameLevel.textContent=lv.label;
+  els.gameTitle.textContent=d.title;els.gameLevel.textContent=kind==='polygonFormulas'?`Formule · L${level+1}`:kind==='polygons'?`Riconoscimento · L${level+1}`:lv.label;
   const rec=getRecord(kind,level);
   const pointMode=kind==='divisibility'||kind==='primeRecognition';
   els.recordMini.textContent=pointMode?`Record: ${rec?.bestPoints!=null?rec.bestPoints+'/1000':'—'}`:`Record: ${rec?.bestTime!=null?fmtTime(rec.bestTime):'—'}`;
@@ -1189,7 +1216,7 @@ function finishGame(){
   const passed=score===10&&speed===10;
   els.resultScore.textContent=score;els.resultTime.textContent=fmtTime(total);els.resultAvg.textContent=fmtTime(avg);els.resultSpeed.textContent=`${speed}/10`;els.resultRecord.textContent=rec.bestTime!=null?fmtTime(rec.bestTime):'—';
   els.resultMascot.src=score===10?'assets/solly/vittoria.png':score>=7?'assets/solly/sorpreso.png':'assets/solly/triste.png';
-  if(passed){els.resultTitle.textContent=newRecord?'Nuovo record!':'Prova superata!';els.resultMessage.textContent=(game.kind==='plusMinus'||game.kind==='factor'||game.kind==='polygons'||game.kind==='solidFormulas')&&!hasNextLevel()?'10/10 e velocità perfetta: prova completata!':'10/10 e velocità perfetta: puoi passare al livello successivo.';tone('win')}
+  if(passed){els.resultTitle.textContent=newRecord?'Nuovo record!':'Prova superata!';els.resultMessage.textContent=(game.kind==='plusMinus'||game.kind==='factor'||game.kind==='polygons'||game.kind==='polygonFormulas'||game.kind==='solidFormulas')&&!hasNextLevel()?'10/10 e velocità perfetta: prova completata!':'10/10 e velocità perfetta: puoi passare al livello successivo.';tone('win')}
   else if(score===10){els.resultTitle.textContent='Precisione perfetta!';els.resultMessage.textContent='10/10: adesso prova a essere ancora più veloce.'}
   else{els.resultTitle.textContent='Continua ad allenarti!';els.resultMessage.textContent=`Hai totalizzato ${score}/10. Un’altra prova e si riparte.`}
   const hasNext=hasNextLevel();
@@ -1244,7 +1271,7 @@ function toggleTheme(){appState.theme=appState.theme==='dark'?'light':'dark';sav
 function toggleSound(){appState.sound=!appState.sound;saveState();updateSound();if(!appState.sound)speechSynthesis?.cancel?.();else tone('good')}
 async function toggleFullscreen(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch{}}
 
-els.grid.addEventListener('click',e=>{if(Date.now()<suppressLevelClickUntil)return;const pm=e.target.closest('.pm-open');if(pm){openPmModal();return}if(e.target.closest('.solid-open')){openSolidModal();return}const c=e.target.closest('.criteria-btn');if(c){openCriteriaModal();return}const p=e.target.closest('.prime-list-btn');if(p){openPrimeModal();return}const b=e.target.closest('.level-btn');if(b)startGame(b.dataset.kind,Number(b.dataset.level))});
+els.grid.addEventListener('click',e=>{if(Date.now()<suppressLevelClickUntil)return;const pm=e.target.closest('.pm-open');if(pm){openPmModal();return}if(e.target.closest('.polygon-open')){openPolygonModal();return}if(e.target.closest('.solid-open')){openSolidModal();return}const c=e.target.closest('.criteria-btn');if(c){openCriteriaModal();return}const p=e.target.closest('.prime-list-btn');if(p){openPrimeModal();return}const b=e.target.closest('.level-btn');if(b)startGame(b.dataset.kind,Number(b.dataset.level))});
 els.grid.addEventListener('pointerdown',beginLongPress);
 els.grid.addEventListener('pointermove',trackLongPress);
 els.grid.addEventListener('pointerup',cancelLongPress);
@@ -1256,6 +1283,10 @@ els.reorderEndBtn.addEventListener('click',()=>moveDisciplineBefore(null));
 els.closeReorderBtn.addEventListener('click',closeReorderModal);
 els.reorderModal.addEventListener('click',e=>{if(e.target===els.reorderModal)closeReorderModal()});
 els.answerForm.addEventListener('submit',e=>{e.preventDefault();submitAutomatic()});
+els.polygonForm.addEventListener('change',refreshPolygonSetup);
+els.polygonForm.addEventListener('submit',e=>{e.preventDefault();const {kind,level}=polygonSelection();if(!DISCIPLINES[kind]?.levels[level])return;closePolygonModal();startGame(kind,level)});
+els.closePolygonBtn.addEventListener('click',closePolygonModal);
+els.polygonModal.addEventListener('click',e=>{if(e.target===els.polygonModal)closePolygonModal()});
 els.solidForm.addEventListener('change',refreshSolidSetup);
 els.solidForm.addEventListener('submit',e=>{e.preventDefault();const i=solidSelection();closeSolidModal();startGame('solidFormulas',i)});
 els.closeSolidBtn.addEventListener('click',closeSolidModal);
