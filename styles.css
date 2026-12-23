@@ -247,6 +247,13 @@ html[data-theme="dark"] .solid-svg{--solid-accent:#ffb447}
   .solid-geometry-game .question-hint{font-size:10px}
 }
 .solid-base-mark{stroke:var(--ink);stroke-width:1.55;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.solid-base-diagonal,.solid-base-plan-diagonal{fill:none;stroke:var(--muted);stroke-width:1.65;stroke-dasharray:4 3;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.solid-base-plan-panel{fill:var(--panel2);stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.solid-base-plan-outline{fill:color-mix(in srgb,var(--primary) 8%,var(--panel));stroke:var(--ink);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.solid-base-plan-title,.solid-base-plan-label,.solid-base-plan-relation{text-anchor:middle;fill:var(--ink);font-family:inherit}
+.solid-base-plan-title{font-size:12px;font-weight:900;letter-spacing:.08em}
+.solid-base-plan-label{font-size:11px;font-weight:700;fill:var(--muted)}
+.solid-base-plan-relation{font-size:15px;font-weight:900}
 /* Ridimensiona l'illustrazione anche negli schermi orizzontali molto bassi. */
 @supports(height:1cqh){
   .solid-geometry-game .arena{container-type:size}

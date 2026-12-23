@@ -544,9 +544,41 @@ function solidCatalog(){
   }
   return {names,parts};
 }
+// Vista ortogonale della base in vera forma: la prospettiva del solido
+// non può alterare gli angoli e il rapporto fra le diagonali di questo riquadro.
+function solidBasePlan(baseName){
+  const v=SOLID_BASES[baseName],dx=Math.max(...v.map(p=>p[0]))-Math.min(...v.map(p=>p[0])),dy=Math.max(...v.map(p=>p[1]))-Math.min(...v.map(p=>p[1]));
+  const scale=Math.min(100/dx,84/dy),cx=290,cy=124;
+  const screen=p=>[cx+p[0]*scale,cy+p[1]*scale];
+  const xy=p=>p.map(x=>x.toFixed(2)).join(',');
+  const ps=v.map(screen),pts=ps.map(xy).join(' ');
+  let svg='<g class="solid-base-plan">';
+  svg+='<rect class="solid-base-plan-panel" x="231" y="39" width="118" height="162" rx="9"/>';
+  svg+='<text class="solid-base-plan-title" x="290" y="55">BASE</text>';
+  svg+='<text class="solid-base-plan-label" x="290" y="68">Vista dall’alto</text>';
+  svg+='<polygon class="solid-base-plan-outline" points="'+pts+'"/>';
+  svg+='<polyline class="solid-base-plan-diagonal" points="'+xy(ps[0])+' '+xy(ps[2])+'"/>';
+  svg+='<polyline class="solid-base-plan-diagonal" points="'+xy(ps[1])+' '+xy(ps[3])+'"/>';
+  // Tutti e quattro i lati sono congruenti in ambedue le figure.
+  for(let i=0;i<ps.length;i++){
+    const [ax,ay]=ps[i],[bx,by]=ps[(i+1)%ps.length],dx=bx-ax,dy=by-ay,d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d,mx=(ax+bx)/2,my=(ay+by)/2;
+    svg+='<line class="solid-base-mark" x1="'+(mx-3.5*uy).toFixed(2)+'" y1="'+(my+3.5*ux).toFixed(2)+'" x2="'+(mx+3.5*uy).toFixed(2)+'" y2="'+(my-3.5*ux).toFixed(2)+'"/>';
+  }
+  // Il quadratino sul vertice del quadrato evidenzia l'angolo retto,
+  // che il rombo non quadrato non possiede.
+  if(baseName==='square'){
+    svg+='<polyline class="solid-right" points="'+geoRightMark(ps[0],ps[1],ps[3],8).map(xy).join(' ')+'"/>';
+  }else{
+    // Nel rombo le diagonali si incontrano ad angolo retto.
+    svg+='<polyline class="solid-right" points="'+geoRightMark([cx,cy],ps[1],ps[0],7).map(xy).join(' ')+'"/>';
+  }
+  svg+='<text class="solid-base-plan-relation" x="290" y="188">'+(baseName==='square'?'d₁ = d₂':'D ≠ d')+'</text>';
+  return svg+'</g>';
+}
 function solidDrawing(card){
   const m=SOLID_MODELS[card.shape],key=card.key,h=m.h;
   if(m.type==='platonic')return solidPlatonicDrawing(card);
+  const showBasePlan=!card.part&&['square','rhombus'].includes(m.base);
   const azDegrees={rhombus:14,parallelogram:19,trapezoid:6,triangle:44,rightTriangle:20,pentagon:23,hexagon:16}[m.base]||34;
   const az=azDegrees*Math.PI/180,el=(m.base&&m.base!=='square'&&m.base!=='rectangle'?40:34)*Math.PI/180,ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);
   const view=[sa*ce,-ca*ce,se];
@@ -562,8 +594,8 @@ function solidDrawing(card){
   const extent=[...base,...(prism||m.type==='cylinder'?upper:[top])].map(project);
   const minX=Math.min(...extent.map(p=>p[0])),maxX=Math.max(...extent.map(p=>p[0]));
   const minY=Math.min(...extent.map(p=>p[1])),maxY=Math.max(...extent.map(p=>p[1]));
-  const scale=Math.min(300/(maxX-minX),196/(maxY-minY));
-  const screen=p=>{const [x,y]=project(p);return [180+(x-(minX+maxX)/2)*scale,120+(y-(minY+maxY)/2)*scale]};
+  const scale=Math.min((showBasePlan?216:300)/(maxX-minX),196/(maxY-minY));
+  const screen=p=>{const [x,y]=project(p);return [(showBasePlan?116:180)+(x-(minX+maxX)/2)*scale,120+(y-(minY+maxY)/2)*scale]};
   const xy=p=>screen(p).map(v=>v.toFixed(2)).join(',');
   const pts=ps=>ps.map(xy).join(' ');
   const poly=(ps,cls)=>'<polygon class="'+cls+'" points="'+pts(ps)+'"/>';
@@ -613,6 +645,9 @@ function solidDrawing(card){
       if(['square','rhombus','triangle'].includes(m.base))for(let k=0;k<n;k++)tick(ps[k],ps[(k+1)%n],1);
       if(['rectangle','parallelogram'].includes(m.base))for(let k=0;k<n;k++)tick(ps[k],ps[(k+1)%n],k%2+1);
       if(['square','rectangle','rightTriangle'].includes(m.base))svg+=markRight(ps[0],ps[1],ps[n-1]);
+      if(showBasePlan){
+        svg+=line([ps[0],ps[2]],'solid-base-diagonal')+line([ps[1],ps[3]],'solid-base-diagonal');
+      }
     }
     if(key==='base'){
       const ps=prism?upper:base;
@@ -669,6 +704,7 @@ function solidDrawing(card){
       svg+=line([center(),top],'solid-accent-line solid-interior')+circle(center(),'solid-center',2.5);
     }
   }
+  if(showBasePlan)svg+=solidBasePlan(m.base);
   return '<svg class="solid-svg" viewBox="0 0 360 240" role="img" aria-label="Solido geometrico da riconoscere">'+svg+'</svg>';
 }
 function buildSolidRecognitionPlan(){
