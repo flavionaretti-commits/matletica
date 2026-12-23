@@ -274,9 +274,9 @@ function geoCatalog(){
   }
   return {names,parts};
 }
-function geoRightMark(o,a,b){
+function geoRightMark(o,a,b,r=12){
   const unit=p=>{const d=Math.hypot(p[0]-o[0],p[1]-o[1]);return [(p[0]-o[0])/d,(p[1]-o[1])/d]};
-  const u=unit(a),v=unit(b),r=12;
+  const u=unit(a),v=unit(b);
   return [[o[0]+r*u[0],o[1]+r*u[1]],[o[0]+r*(u[0]+v[0]),o[1]+r*(u[1]+v[1])],[o[0]+r*v[0],o[1]+r*v[1]]];
 }
 // Raggruppa automaticamente i lati congruenti dalle coordinate effettive.
@@ -307,6 +307,51 @@ function geoCongruenceMarks(v,transform){
   });
   return drawing;
 }
+// Angoli interni dei poligoni convessi, ricavati dalle coordinate reali.
+// Tutti gli angoli retti ricevono il quadratino; gli altri angoli
+// congruenti ricevono lo stesso numero di archetti.
+function geoAngleGroups(v){
+  const groups=[];
+  for(let i=0;i<v.length;i++){
+    const o=v[i],a=v[(i+v.length-1)%v.length],b=v[(i+1)%v.length];
+    const ux=a[0]-o[0],uy=a[1]-o[1],vx=b[0]-o[0],vy=b[1]-o[1];
+    const cosine=(ux*vx+uy*vy)/(Math.hypot(ux,uy)*Math.hypot(vx,vy));
+    const angle=Math.acos(Math.max(-1,Math.min(1,cosine)));
+    let group=groups.find(g=>Math.abs(g.angle-angle)<1e-8);
+    if(!group){group={angle,vertices:[]};groups.push(group)}
+    group.vertices.push(i);
+  }
+  return groups;
+}
+function geoAngleMarks(shape,transform){
+  const v=shape.v,groups=geoAngleGroups(v);
+  const isRight=group=>Math.abs(group.angle-Math.PI/2)<1e-8;
+  const congruent=groups.filter(g=>!isRight(g)&&g.vertices.length>1);
+  // Nei triangoli da classificare secondo gli angoli, l'angolo maggiore
+  // permette di distinguere acutangolo, rettangolo e ottusangolo.
+  if(shape.axis==='Rispetto agli angoli'){
+    const largest=groups.reduce((a,b)=>a.angle>b.angle?a:b);
+    if(!isRight(largest)&&!congruent.includes(largest))congruent.push(largest);
+  }
+  const screenPoint=p=>p.map(n=>n.toFixed(2)).join(',');
+  const around=i=>[transform(v[i]),transform(v[(i+v.length-1)%v.length]),transform(v[(i+1)%v.length])];
+  let drawing='';
+  for(const g of groups.filter(isRight))for(const i of g.vertices){
+    drawing+='<polyline class="geo-angle-right" points="'+geoRightMark(...around(i),14).map(screenPoint).join(' ')+'"/>';
+  }
+  congruent.forEach((g,groupIndex)=>{
+    for(const i of g.vertices){
+      const [o,a,b]=around(i);
+      const unit=p=>{const dx=p[0]-o[0],dy=p[1]-o[1],d=Math.hypot(dx,dy);return [dx/d,dy/d]};
+      const u=unit(a),w=unit(b),sweep=u[0]*w[1]-u[1]*w[0]>0?1:0;
+      for(let k=0;k<=groupIndex;k++){
+        const r=16+k*6,p=[o[0]+r*u[0],o[1]+r*u[1]],q=[o[0]+r*w[0],o[1]+r*w[1]];
+        drawing+='<path class="geo-angle-arc" d="M'+screenPoint(p)+' A'+r+' '+r+' 0 0 '+sweep+' '+screenPoint(q)+'"/>';
+      }
+    }
+  });
+  return drawing;
+}
 function geoSvg(card,angle){
   const shape=GEO_SHAPES[card.shape],v=shape.v;
   const cx=(Math.min(...v.map(p=>p[0]))+Math.max(...v.map(p=>p[0])))/2;
@@ -324,9 +369,9 @@ function geoSvg(card,angle){
   let drawing='<polygon class="geo-outline" points="'+points(v)+'"/>';
   // Nelle domande sulle parti non aggiungere segni che interferiscano
   // con il segmento arancione o con i suoi punti di costruzione.
-  if(!card.part)drawing+=geoCongruenceMarks(v,transform);
+  if(!card.part)drawing+=geoCongruenceMarks(v,transform)+geoAngleMarks(shape,transform);
   for(const guide of card.guides||[])drawing+=line(guide,'geo-guide');
-  if(shape.right)drawing+=line(geoRightMark(v[0],v[1],v[2]),'geo-right');
+  if(card.part&&shape.right)drawing+=line(geoRightMark(v[0],v[1],v[2]),'geo-right');
   if(card.rightMark)drawing+=line(geoRightMark(...card.rightMark),'geo-right');
   if(card.center){const p=transform([0,0]);drawing+='<circle class="geo-center" cx="'+p[0].toFixed(2)+'" cy="'+p[1].toFixed(2)+'" r="3"/>'}
   if(card.segment)drawing+=line(card.segment,'geo-highlight');
