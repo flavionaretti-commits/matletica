@@ -127,6 +127,8 @@ let questionStartRAF2=0;
 let questionStartToken=0;
 let warningTimers=[];
 let warningRunId=0;
+let activeSpeech=null;
+let speechResumeAt=0;
 let audioCtx=null;
 let reorderSourceKind=null;
 let longPressTimer=0;
@@ -987,7 +989,7 @@ function trackLongPress(e){
 function showScreen(which){
   els.homeScreen.classList.toggle('active',which==='home');
   els.gameScreen.classList.toggle('active',which==='game');
-  if(which==='home'){cancelPendingQuestionStart();stopQuestionClock();clearWarnings();speechSynthesis?.cancel?.();renderHome()}
+  if(which==='home'){cancelPendingQuestionStart();stopQuestionClock();clearWarnings();renderHome()}
 }
 
 function openAthleteModal(canCancel=!!appState.currentAthlete){
@@ -1188,7 +1190,7 @@ function resetMascots(){
 function nextQuestion(){
   if(!game||game.index>=TOTAL_QUESTIONS){finishGame();return}
   cancelPendingQuestionStart();
-  game.locked=false;game.oralFrozen=null;game.currentWarningLevel=-1;game.questionReady=false;resetMascots();clearWarnings();
+  game.locked=false;game.oralFrozen=null;game.oralSolutionSpeech=null;game.promptSpeech=null;game.currentWarningLevel=-1;game.questionReady=false;resetMascots();clearWarnings();
   game.question=buildQuestion(game.kind,game.level);
   els.questionHint.textContent=game.question.hint||'';
   els.questionText.innerHTML=game.question.html;
@@ -1235,8 +1237,8 @@ function startQuestionAfterRender(){
       if(token!==questionStartToken||!game||game.locked||!els.gameScreen.classList.contains('active'))return;
       game.questionReady=true;
       startQuestionClock();
+      game.promptSpeech=sayAsync(game.question.speak);
       scheduleWarnings();
-      say(game.question.speak);
     });
   });
 }
@@ -1246,10 +1248,10 @@ function startQuestionClock(){
 }
 function stopQuestionClock(){if(timerRAF)cancelAnimationFrame(timerRAF);timerRAF=0}
 function elapsed(){return game?.oralFrozen??((performance.now()-game.qStart)/1000)}
-function clearWarnings(){
+function clearWarnings(keepSpeech=false){
   warningRunId++;
   warningTimers.forEach(clearTimeout);warningTimers=[];
-  if('speechSynthesis'in window){try{speechSynthesis.cancel()}catch{}}
+  if(!keepSpeech)cancelSpeech();
 }
 function warningDelay(ms,token){
   return new Promise(resolve=>{
@@ -1257,16 +1259,12 @@ function warningDelay(ms,token){
     warningTimers.push(id);
   });
 }
-function sayWarning(text,token){
-  if(!appState.sound||!('speechSynthesis'in window)||!text)return Promise.resolve(token===warningRunId);
-  return new Promise(resolve=>{
-    try{
-      const u=new SpeechSynthesisUtterance(italianSpeechText(text));u.lang='it-IT';u.rate=1.03;
-      const voices=speechSynthesis.getVoices();const it=voices.find(v=>v.lang?.toLowerCase().startsWith('it'));if(it)u.voice=it;
-      u.onend=u.onerror=()=>resolve(token===warningRunId);
-      speechSynthesis.speak(u);
-    }catch{resolve(token===warningRunId)}
-  });
+async function sayWarning(text,token){
+  // Gabby non deve interrompere la lettura della domanda.
+  await game?.promptSpeech;
+  if(token!==warningRunId||!game||game.locked||game.oralFrozen!=null)return false;
+  await sayAsync(text);
+  return token===warningRunId;
 }
 async function scheduleWarnings(){
   const token=warningRunId;
@@ -1349,7 +1347,7 @@ function submitDivisibility(){
   if(falsePos.length)details.push(`segnati per errore: ${falsePos.join(', ')}`);
   els.solutionReveal.textContent=`Divisori corretti: ${right}. +${points} punti (precisione ${accuracy} + velocità ${bonus}).`;
   els.solutionReveal.classList.remove('hidden');
-  const spoken=mistakes===0?'Perfetto!':'Controlla i divisori.';
+  const spoken=mistakes===0?'Perfetto!':correct.length?`Non è corretto. I divisori giusti sono ${correct.join(', ')}.`:'Non è corretto. Nessuno dei numeri proposti è un divisore.';
   if(mistakes===0){els.sollyGame.src='assets/solly/vittoria.png';els.gabbyGame.src='assets/gabby/sorpresa.png';els.feedbackLine.textContent=`Perfetto! +${points} punti`;tone('good')}
   else{els.sollyGame.src='assets/solly/triste.png';els.gabbyGame.src='assets/gabby/triste.png';els.feedbackLine.textContent=`${details.join(' · ')} · +${points} punti`;tone('bad')}
   updateHUD();game.index++;
@@ -1384,7 +1382,7 @@ function submitPrimeRecognition(){
   if(falsePos.length)details.push(`composti selezionati: ${falsePos.join(', ')}`);
   els.solutionReveal.textContent=`Numeri primi: ${correct.join(', ')}. +${points} punti (precisione ${accuracy} + velocità ${bonus}).`;
   els.solutionReveal.classList.remove('hidden');
-  const spoken=mistakes===0?'Perfetto!':'Controlla i numeri primi.';
+  const spoken=mistakes===0?'Perfetto!':`Non è corretto. I numeri primi sono ${correct.join(', ')}.`;
   if(mistakes===0){els.sollyGame.src='assets/solly/vittoria.png';els.gabbyGame.src='assets/gabby/sorpresa.png';els.feedbackLine.textContent=`Perfetto! +${points} punti`;tone('good')}
   else{els.sollyGame.src='assets/solly/triste.png';els.gabbyGame.src='assets/gabby/triste.png';els.feedbackLine.textContent=`${details.join(' · ')} · +${points} punti`;tone('bad')}
   updateHUD();game.index++;
@@ -1392,7 +1390,7 @@ function submitPrimeRecognition(){
 }
 
 function gradeCurrent(ok,sec){
-  if(!game||game.locked||!game.questionReady||(game.question.oral&&game.oralFrozen==null))return;game.locked=true;cancelPendingQuestionStart();stopQuestionClock();clearWarnings();
+  if(!game||game.locked||!game.questionReady||(game.question.oral&&game.oralFrozen==null))return;game.locked=true;cancelPendingQuestionStart();stopQuestionClock();clearWarnings(!!game.oralSolutionSpeech);
   game.responseTimes.push(sec);game.speedPenalty+=speedPenaltyForWarning();
   let spoken;
   if(ok){
@@ -1414,7 +1412,7 @@ function oralAnswered(){
   else els.solutionReveal.textContent=`Soluzione: ${game.question.solution}`;
   els.solutionReveal.classList.remove('hidden');
   els.feedbackLine.textContent='L’insegnante valuta la risposta.';
-  if(!game.question.teacherFormula)say(`La risposta giusta era ${spokenCorrect(game.question.correctText)}`);
+  if(!game.question.teacherFormula)game.oralSolutionSpeech=sayAsync(`La risposta giusta era ${spokenCorrect(game.question.correctText)}`);
 }
 
 function configureResultMode(pointsMode){
@@ -1493,11 +1491,14 @@ function waitMs(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
 async function advanceAfterFeedback(spokenText,minVisibleMs=800){
   const thisGame=game;
   const expectedIndex=game?.index;
-  // Aspetta sia la fine reale della voce sia un tempo minimo di lettura del feedback.
+  const stillCurrent=()=>game===thisGame&&!!game&&game.index===expectedIndex&&game.locked&&els.gameScreen.classList.contains('active');
+  // Se una soluzione orale è già in lettura, la valutazione non la interrompe.
+  if(thisGame?.oralSolutionSpeech)await thisGame.oralSolutionSpeech;
+  if(!stillCurrent())return;
+  // La domanda rimane ferma finché la correzione è terminata realmente.
   await Promise.all([sayAsync(spokenText),waitMs(minVisibleMs)]);
-  await waitMs(220);
-  if(game!==thisGame||!game||game.index!==expectedIndex||!game.locked||!els.gameScreen.classList.contains('active'))return;
-  nextQuestion();
+  await waitMs(300);
+  if(stillCurrent())nextQuestion();
 }
 // Gli accenti servono solo alla sintesi vocale, senza cambiare le scritte visibili.
 function italianSpeechText(text){
@@ -1506,21 +1507,87 @@ function italianSpeechText(text){
     return word===word.toUpperCase()?fixed.toUpperCase():word[0]===word[0].toUpperCase()?fixed[0].toUpperCase()+fixed.slice(1):fixed;
   });
 }
+// Un'unica voce per domande, soluzioni, valutazioni e richiami.
+// Conserva l'utterance fino alla fine; ignoriamo gli eventi delle letture cancellate.
+function cancelSpeech(){
+  if(!activeSpeech)return;
+  const job=activeSpeech;
+  job.finish();
+  speechResumeAt=performance.now()+180;
+  try{window.speechSynthesis.cancel()}catch{}
+}
 function sayAsync(text){
-  if(!appState.sound||!('speechSynthesis'in window)||!text)return Promise.resolve();
+  const synth=window.speechSynthesis;
+  if(!appState.sound||!synth||!text)return Promise.resolve();
+  cancelSpeech();
+  const phrase=italianSpeechText(text);
+  const words=phrase.trim().split(/\s+/).length;
+  const readingMs=Math.max(1100,words*400,phrase.length*48);
+  // Una fine arrivata senza alcuna lettura può essere un errore del sintetizzatore.
+  const earliestEnd=Math.max(300,words*280,phrase.length*35);
   return new Promise(resolve=>{
-    try{
-      speechSynthesis.cancel();
-      const u=new SpeechSynthesisUtterance(italianSpeechText(text));u.lang='it-IT';u.rate=1.03;
-      const voices=speechSynthesis.getVoices();const it=voices.find(v=>v.lang?.toLowerCase().startsWith('it'));if(it)u.voice=it;
-      u.onend=u.onerror=()=>resolve();speechSynthesis.speak(u);
-    }catch{resolve()}
+    let timer=0,attempt=0,utterance=null;
+    const job={finish(){
+      if(activeSpeech!==job)return;
+      activeSpeech=null;clearTimeout(timer);utterance=null;resolve();
+    }};
+    activeSpeech=job;
+    function later(fn,ms){clearTimeout(timer);timer=setTimeout(fn,Math.max(0,ms))}
+    function retryOrRead(){
+      if(activeSpeech!==job)return;
+      utterance=null;
+      try{synth.cancel()}catch{}
+      speechResumeAt=performance.now()+180;
+      // Un annullamento/errore del motore non equivale a una risposta letta.
+      if(attempt<2)later(begin,180);
+      else later(job.finish,readingMs);
+    }
+    function begin(){
+      if(activeSpeech!==job)return;
+      if(!appState.sound){job.finish();return}
+      attempt++;
+      const began=performance.now();
+      let started=false,ended=false,quietSince=null;
+      let u;
+      try{
+        u=new SpeechSynthesisUtterance(phrase);u.lang='it-IT';u.rate=1.03;
+        const it=synth.getVoices().find(v=>v.lang?.toLowerCase().startsWith('it'));if(it)u.voice=it;
+        utterance=u;
+        const valid=()=>activeSpeech===job&&utterance===u;
+        u.onstart=()=>{if(valid())started=true};
+        u.onend=()=>{
+          if(!valid())return;
+          if(!started&&performance.now()-began<Math.min(300,earliestEnd)){retryOrRead();return}
+          ended=true;
+        };
+        u.onerror=()=>{if(valid())retryOrRead()};
+        synth.speak(u);
+        if(!valid())return;
+        function check(){
+          if(!valid())return;
+          const now=performance.now(),spent=now-began;
+          const busy=!!(synth.speaking||synth.pending||synth.paused);
+          if(busy)quietSince=null;
+          else if(quietSince===null)quietSince=now;
+          // onend è il segnale principale; attendiamo anche che il motore taccia.
+          if(ended&&!busy&&spent>=earliestEnd){job.finish();return}
+          // Alcuni motori non inviano onend: non proseguire durante la lettura.
+          if(!ended&&!busy&&quietSince!==null&&now-quietSince>=650){
+            if(started&&spent>=readingMs){job.finish();return}
+            if(!started&&spent>=Math.max(4500,readingMs*2)){retryOrRead();return}
+          }
+          // Protezione contro un sintetizzatore bloccato indefinitamente.
+          if(spent>Math.max(60000,readingMs*8)){retryOrRead();return}
+          later(check,100);
+        }
+        later(check,100);
+      }catch{retryOrRead()}
+    }
+    if(performance.now()<speechResumeAt)later(begin,speechResumeAt-performance.now());
+    else begin();
   });
 }
-function say(text){
-  if(!appState.sound||!('speechSynthesis'in window)||!text)return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(italianSpeechText(text));u.lang='it-IT';u.rate=1.03;const voices=speechSynthesis.getVoices();const it=voices.find(v=>v.lang?.toLowerCase().startsWith('it'));if(it)u.voice=it;speechSynthesis.speak(u)}catch{}
-}
+function say(text){return sayAsync(text)}
 function tone(type){
   if(!appState.sound)return;
   try{
@@ -1532,7 +1599,7 @@ function tone(type){
 }
 
 function toggleTheme(){appState.theme=appState.theme==='dark'?'light':'dark';saveState();applyTheme()}
-function toggleSound(){appState.sound=!appState.sound;saveState();updateSound();if(!appState.sound)speechSynthesis?.cancel?.();else tone('good')}
+function toggleSound(){appState.sound=!appState.sound;saveState();updateSound();if(!appState.sound)cancelSpeech();else tone('good')}
 async function toggleFullscreen(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch{}}
 
 els.grid.addEventListener('click',e=>{if(Date.now()<suppressLevelClickUntil)return;const pm=e.target.closest('.pm-open');if(pm){openPmModal();return}if(e.target.closest('.segment-open')){openSegmentModal();return}if(e.target.closest('.polygon-open')){openPolygonModal();return}if(e.target.closest('.solid-open')){openSolidModal();return}const c=e.target.closest('.criteria-btn');if(c){openCriteriaModal();return}const p=e.target.closest('.prime-list-btn');if(p){openPrimeModal();return}const b=e.target.closest('.level-btn');if(b)startGame(b.dataset.kind,Number(b.dataset.level))});
