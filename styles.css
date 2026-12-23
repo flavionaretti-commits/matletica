@@ -222,6 +222,7 @@ html[data-theme="dark"] .geo-highlight{stroke:#ffb447}
 @media(max-height:620px){#polygonForm,#segmentForm{gap:8px}.polygon-modal .solid-choices label span,.segment-modal .solid-choices label span{padding:7px 10px}.polygon-modal .pm-mascot,.segment-modal .pm-mascot{height:32px}}
 .segment-expression{display:inline-flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.22em .52em}
 .segment-expression>span{white-space:nowrap}
+.segment-ratio{display:inline-flex;align-items:center;gap:.12em}
 .solid-geometry-game .question-card{width:min(560px,82%);max-width:82%}
 .solid-geometry-game .question-hint{max-width:100%;font-size:clamp(10px,1.7vw,15px)}
 .solid-geometry-game .solution-reveal{font-size:clamp(15px,2.4vw,25px);text-wrap:balance}

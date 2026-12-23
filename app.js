@@ -61,11 +61,13 @@ const DISCIPLINES={
     {label:'Livello 2',thresholds:[6,14,20],warningWaits:[8,6,2],speedPenalties:[0,1,3],p:[10,20,25,50,5,30,60],n:[100,1000,400,10,200,2000,4000,150,300,1500,3000,50,500,30,60]},
     {label:'Livello 3',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],p:[10,20,25,50,5,30,60,15,30,40,75,90,95,2,1],n:[100,1000,400,10,200,2000,4000,150,300,1500,3000,50,500,30,60,90,900,35,80]}
   ]},
-  segments:{title:'Segmenti',icon:'↔',sub:'Somma, differenza e prodotto',color:'#d5633b',levels:[
+  segments:{title:'Segmenti',icon:'↔',sub:'Somma, differenza, prodotto e rapporto',color:'#d5633b',levels:[
     {label:'Somma e differenza · L1',mode:'difference',number:1,range:[1,10],thresholds:[8,10,15],warningWaits:[2,5,2],speedPenalties:[0,1,3]},
     {label:'Somma e differenza · L2',mode:'difference',number:2,range:[1,20],thresholds:[9,12,16],warningWaits:[3,4,2],speedPenalties:[0,1,3]},
     {label:'Somma e prodotto · L1',mode:'product',number:1,recordKey:'product_L1',range:[1,10],thresholds:[8,10,15],warningWaits:[2,5,2],speedPenalties:[0,1,3]},
-    {label:'Somma e prodotto · L2',mode:'product',number:2,recordKey:'product_L2',range:[1,20],thresholds:[9,12,16],warningWaits:[3,4,2],speedPenalties:[0,1,3]}
+    {label:'Somma e prodotto · L2',mode:'product',number:2,recordKey:'product_L2',range:[1,20],thresholds:[9,12,16],warningWaits:[3,4,2],speedPenalties:[0,1,3]},
+    {label:'Somma e rapporto · L1',mode:'ratio',number:1,recordKey:'ratio_L1',range:[1,10],thresholds:[8,10,15],warningWaits:[2,5,2],speedPenalties:[0,1,3]},
+    {label:'Somma e rapporto · L2',mode:'ratio',number:2,recordKey:'ratio_L2',range:[1,20],thresholds:[9,12,16],warningWaits:[3,4,2],speedPenalties:[0,1,3]}
   ]},
   pythagoras:{title:'Pitagora',icon:'△',sub:'Teorema di Pitagora',color:'#178aa6',oral:true,levels:[
     {label:'Livello 1',thresholds:[10,20,25],warningWaits:[10,5,2],speedPenalties:[0,1,3],hidden:'hyp'},
@@ -1027,11 +1029,22 @@ function buildSolidFormulaPlan(lv){
   }));
   return shuffled(pool).slice(0,TOTAL_QUESTIONS);
 }
-// Le coppie non ordinate determinano univocamente somma e differenza,
-// oppure somma e prodotto. Si estrae sempre un insieme di dieci coppie distinte.
+// Le coppie non ordinate determinano univocamente la somma e la
+// differenza, il prodotto o il rapporto. Dieci coppie distinte per partita.
 function segmentQuestion(a,b,mode){
-  const sum=a+b,product=mode==='product',second=product?a*b:Math.abs(a-b),letter=product?'P':'D';
-  const answer=[a,b].sort((x,y)=>x-y);
+  const sum=a+b,answer=[a,b].sort((x,y)=>x-y);
+  if(mode==='ratio'){
+    // Rapporto del minore al maggiore, sempre in forma frazionaria ridotta,
+    // compresa la coppia di numeri uguali (1/1).
+    const {num,den}=reduceFraction(answer[0],answer[1]);
+    return {
+      id:mode+':'+answer.join(':'),
+      html:`<span class="segment-expression"><span>S = ${sum}</span><span class="segment-ratio">R = ${fractionHtml(num,den)}</span></span>`,
+      speak:`La somma vale ${sum}, il rapporto vale ${num} fratto ${den}. Quali sono i due numeri?`,
+      answer,correctText:answer.join(' e '),hint:'Scrivi i due valori separati da uno spazio',segments:true
+    };
+  }
+  const product=mode==='product',second=product?a*b:Math.abs(a-b),letter=product?'P':'D';
   return {
     id:mode+':'+answer.join(':'),
     html:`<span class="segment-expression"><span>S = ${sum}</span><span>${letter} = ${second}</span></span>`,
@@ -1161,7 +1174,7 @@ function introFor(kind,level){
   const n=appState.currentAthlete;
   const map={sums:'alleniamo le somme',tables:'ripassiamo le tabelline',multiplications:'affrontiamo le moltiplicazioni',squares:'eleviamo al quadrato',gcd:'calcoliamo il Massimo Comune Divisore',lcm:'calcoliamo il minimo comune multiplo',divisibility:'alleniamo i criteri di divisibilità',primeRecognition:'riconosciamo i numeri primi',percent:'alleniamo le percentuali',segments:'affrontiamo i problemi sui segmenti',pythagoras:'alleniamo il Teorema di Pitagora',polygonFormulas:'ripassiamo le formule dei poligoni',solidFormulas:'ripassiamo le formule dei solidi',fractionSums:'sommiamo le frazioni',fractionProducts:'moltiplichiamo le frazioni'};
   const lv=DISCIPLINES[kind].levels[level];
-  if(kind==='segments')return `${n}, ${lv.mode==='product'?'trova i due numeri interi conoscendo la loro somma e il loro prodotto':'trova le misure dei due segmenti conoscendo somma e differenza'}. Livello ${lv.number}. Iniziamo!`;
+  if(kind==='segments')return `${n}, ${lv.mode==='ratio'?'trova i due numeri interi conoscendo la loro somma e il loro rapporto':lv.mode==='product'?'trova i due numeri interi conoscendo la loro somma e il loro prodotto':'trova le misure dei due segmenti conoscendo somma e differenza'}. Livello ${lv.number}. Iniziamo!`;
   if(kind==='polygons')return `${n}, benvenuto a Poligoni! Livello ${level+1}. ${level===0?'Riconosci il nome della figura.':'Riconosci il nome della figura oppure del segmento evidenziato.'} Rispondi a voce e premi ho risposto. Iniziamo!`;
   if(kind==='solidFormulas')return lv.mode==='recognition'?`${n}, riconosci il solido oppure la parte evidenziata. Rispondi a voce e premi ho risposto. Iniziamo!`:`${n}, ripassiamo le formule delle superfici e dei volumi dei solidi. Iniziamo!`;
   if(kind==='factor')return `${n}, benvenuto a Factor! Scomponi in fattori primi dieci numeri da uno a cento. Quando hai risposto, ferma il cronometro. Iniziamo!`;
