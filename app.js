@@ -203,7 +203,7 @@ function regularVertices(n){
 }
 const GEO_SHAPES={
   equilatero:{group:'tri',name:'Triangolo equilatero',axis:'Rispetto ai lati',v:[[-90,52],[90,52],[0,52-90*Math.sqrt(3)]]},
-  isoscele:{group:'tri',name:'Triangolo isoscele',axis:'Rispetto ai lati',v:[[-90,65],[90,65],[0,-95]]},
+  isoscele:{group:'tri',name:'Triangolo isoscele',axis:'Rispetto ai lati',v:[[-75,70],[75,70],[0,-110]]},
   scaleno:{group:'tri',name:'Triangolo scaleno',axis:'Rispetto ai lati',v:[[-105,65],[95,65],[-40,-65]]},
   acutangolo:{group:'tri',name:'Triangolo acutangolo',axis:'Rispetto agli angoli',v:[[-100,60],[100,60],[25,-100]]},
   ottusangolo:{group:'tri',name:'Triangolo ottusangolo',axis:'Rispetto agli angoli',v:[[-100,40],[100,40],[-50,-25]]},
@@ -279,6 +279,34 @@ function geoRightMark(o,a,b){
   const u=unit(a),v=unit(b),r=12;
   return [[o[0]+r*u[0],o[1]+r*u[1]],[o[0]+r*(u[0]+v[0]),o[1]+r*(u[1]+v[1])],[o[0]+r*v[0],o[1]+r*v[1]]];
 }
+// Raggruppa automaticamente i lati congruenti dalle coordinate effettive.
+// I lati senza un altro lato congruente rimangono senza trattini.
+function geoCongruenceGroups(v){
+  const groups=[];
+  for(let i=0;i<v.length;i++){
+    const a=v[i],b=v[(i+1)%v.length],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    let group=groups.find(g=>Math.abs(g.length-length)<=1e-8*Math.max(1,g.length,length));
+    if(!group){group={length,edges:[]};groups.push(group)}
+    group.edges.push(i);
+  }
+  return groups.filter(g=>g.edges.length>1).map(g=>g.edges);
+}
+function geoCongruenceMarks(v,transform){
+  let drawing='';
+  // Un trattino per il primo gruppo, due per il secondo, ecc.
+  geoCongruenceGroups(v).forEach((edges,groupIndex)=>{
+    const count=groupIndex+1;
+    for(const i of edges){
+      const [ax,ay]=transform(v[i]),[bx,by]=transform(v[(i+1)%v.length]);
+      const dx=bx-ax,dy=by-ay,d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d;
+      for(let k=0;k<count;k++){
+        const along=(k-(count-1)/2)*8,mx=(ax+bx)/2+along*ux,my=(ay+by)/2+along*uy;
+        drawing+='<line class="geo-congruence" x1="'+(mx-9*uy).toFixed(2)+'" y1="'+(my+9*ux).toFixed(2)+'" x2="'+(mx+9*uy).toFixed(2)+'" y2="'+(my-9*ux).toFixed(2)+'"/>';
+      }
+    }
+  });
+  return drawing;
+}
 function geoSvg(card,angle){
   const shape=GEO_SHAPES[card.shape],v=shape.v;
   const cx=(Math.min(...v.map(p=>p[0]))+Math.max(...v.map(p=>p[0])))/2;
@@ -294,6 +322,9 @@ function geoSvg(card,angle){
   const points=ps=>ps.map(xy).join(' ');
   const line=(seg,cls)=>'<polyline class="'+cls+'" points="'+points(seg)+'"/>';
   let drawing='<polygon class="geo-outline" points="'+points(v)+'"/>';
+  // Nelle domande sulle parti non aggiungere segni che interferiscano
+  // con il segmento arancione o con i suoi punti di costruzione.
+  if(!card.part)drawing+=geoCongruenceMarks(v,transform);
   for(const guide of card.guides||[])drawing+=line(guide,'geo-guide');
   if(shape.right)drawing+=line(geoRightMark(v[0],v[1],v[2]),'geo-right');
   if(card.rightMark)drawing+=line(geoRightMark(...card.rightMark),'geo-right');

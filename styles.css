@@ -194,6 +194,7 @@ html[data-theme="dark"] .geo-highlight{stroke:#ffb447}
 .geo-guide{fill:none;stroke:var(--muted);stroke-width:1.7;stroke-dasharray:6 5;vector-effect:non-scaling-stroke}
 .geo-right{fill:none;stroke:var(--ink);stroke-width:1.6;vector-effect:non-scaling-stroke}
 .geo-center{fill:var(--ink)}
+.geo-congruence{stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .geometry-game .solution-reveal{max-width:100%;padding:5px 12px;font-size:clamp(18px,3vw,30px);border:2px solid var(--primary)}
 .geometry-game .solly-game[src$="vittoria.png"]{animation:pm-celebrate .48s ease-out}
 .geometry-game .solly-game[src$="triste.png"]{animation:pm-shake .36s ease-out}
