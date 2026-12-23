@@ -431,22 +431,122 @@ const SOLID_MODELS={
   rhombicPyramid:{name:'Piramide retta a base di rombo',group:'pyramid',type:'pyramid',base:'rhombus',h:2.5},
   trapezoidalPyramid:{name:'Piramide retta a base di trapezio',group:'pyramid',type:'pyramid',base:'trapezoid',h:2.5},
   cylinder:{name:'Cilindro (retto)',group:'round',type:'cylinder',r:1.15,h:2.4},
-  cone:{name:'Cono (retto)',group:'round',type:'cone',r:1.25,h:2.6}
+  cone:{name:'Cono (retto)',group:'round',type:'cone',r:1.25,h:2.6},
+  tetrahedron:{name:'Tetraedro regolare',group:'platonic',type:'platonic',az:31,el:28},
+  octahedron:{name:'Ottaedro regolare',group:'platonic',type:'platonic',az:33,el:26},
+  icosahedron:{name:'Icosaedro regolare',group:'platonic',type:'platonic',az:45,el:35},
+  dodecahedron:{name:'Dodecaedro regolare',group:'platonic',type:'platonic',az:5,el:31}
 };
+// Coordinate esatte dei quattro solidi platonici diversi dal cubo.
+const PLATONIC_PHI=(1+Math.sqrt(5))/2;
+const PLATONIC_SIGNS=[-1,1];
+const PLATONIC_VERTICES={
+  tetrahedron:[[-1,-1/Math.sqrt(3),0],[1,-1/Math.sqrt(3),0],[0,2/Math.sqrt(3),0],[0,0,2*Math.sqrt(2/3)]],
+  octahedron:[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],
+  icosahedron:PLATONIC_SIGNS.flatMap(a=>PLATONIC_SIGNS.flatMap(b=>[[0,a,b*PLATONIC_PHI],[a,b*PLATONIC_PHI,0],[a*PLATONIC_PHI,0,b]])),
+  dodecahedron:[
+    ...PLATONIC_SIGNS.flatMap(a=>PLATONIC_SIGNS.flatMap(b=>PLATONIC_SIGNS.map(c=>[a,b,c]))),
+    ...PLATONIC_SIGNS.flatMap(a=>PLATONIC_SIGNS.flatMap(b=>[[0,a/PLATONIC_PHI,b*PLATONIC_PHI],[a/PLATONIC_PHI,b*PLATONIC_PHI,0],[a*PLATONIC_PHI,0,b/PLATONIC_PHI]]))
+  ]
+};
+const platonicAdd=(a,b)=>a.map((v,i)=>v+b[i]);
+const platonicSub=(a,b)=>a.map((v,i)=>v-b[i]);
+const platonicMul=(a,k)=>a.map(v=>v*k);
+const platonicDot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+const platonicCross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const platonicUnit=a=>platonicMul(a,1/Math.hypot(...a));
+const platonicMean=ps=>platonicMul(ps.reduce(platonicAdd,[0,0,0]),1/ps.length);
+// Inviluppo convesso: raggruppa i vertici complanari di ogni faccia,
+// senza triangolare i pentagoni del dodecaedro.
+function platonicMesh(points){
+  const origin=platonicMean(points),vertices=points.map(p=>platonicSub(p,origin)),faces=[],keys=new Set(),eps=1e-8;
+  const n=vertices.length;
+  for(let i=0;i<n-2;i++)for(let j=i+1;j<n-1;j++)for(let k=j+1;k<n;k++){
+    const a=vertices[i],cross=platonicCross(platonicSub(vertices[j],a),platonicSub(vertices[k],a));
+    if(Math.hypot(...cross)<eps)continue;
+    let normal=platonicUnit(cross);
+    const distances=vertices.map(p=>platonicDot(normal,platonicSub(p,a)));
+    const lo=Math.min(...distances),hi=Math.max(...distances);
+    if(lo < -eps && hi > eps)continue;
+    if(hi>eps)normal=platonicMul(normal,-1);
+    const ids=distances.flatMap((d,i)=>Math.abs(d)<eps?[i]:[]);
+    if(ids.length<3)continue;
+    const key=ids.join(':');
+    if(keys.has(key))continue;
+    keys.add(key);
+    const center=platonicMean(ids.map(i=>vertices[i]));
+    const u=platonicUnit(platonicSub(vertices[ids[0]],center)),v=platonicCross(normal,u);
+    const angle=i=>{const p=platonicSub(vertices[i],center);return Math.atan2(platonicDot(p,v),platonicDot(p,u))};
+    ids.sort((i,j)=>angle(i)-angle(j));
+    faces.push({ids,normal});
+  }
+  return {vertices,faces};
+}
+const PLATONIC_MESHES=Object.fromEntries(Object.entries(PLATONIC_VERTICES).map(([name,vertices])=>[name,platonicMesh(vertices)]));
+
+function solidPlatonicDrawing(card){
+  const model=SOLID_MODELS[card.shape],mesh=PLATONIC_MESHES[card.shape],{vertices}=mesh;
+  const az=model.az*Math.PI/180,el=model.el*Math.PI/180,ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);
+  const view=[sa*ce,-ca*ce,se],project=([x,y,z])=>[ca*x+sa*y,se*(sa*x-ca*y)-ce*z];
+  const extent=vertices.map(project),xs=extent.map(p=>p[0]),ys=extent.map(p=>p[1]);
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const scale=Math.min(300/(maxX-minX),196/(maxY-minY));
+  const screen=p=>{const [x,y]=project(p);return [180+(x-(minX+maxX)/2)*scale,120+(y-(minY+maxY)/2)*scale]};
+  const xy=p=>screen(p).map(v=>v.toFixed(2)).join(',');
+  const pts=ids=>ids.map(i=>xy(vertices[i])).join(' ');
+  const poly=(ids,cls)=>'<polygon class="'+cls+'" points="'+pts(ids)+'"/>';
+  const line=(ids,cls)=>'<polyline class="'+cls+'" points="'+pts(ids)+'"/>';
+  const faces=mesh.faces.map(f=>({...f,facing:platonicDot(f.normal,view)}));
+  const visible=faces.filter(f=>f.facing>1e-8).sort((a,b)=>b.facing-a.facing);
+  const face=visible[0],edges=new Map();
+  let svg='';
+  for(const f of visible){
+    const shade=f.normal[2]>.45?'solid-face-top':f.facing>.65?'solid-face-front':'solid-face-side';
+    svg+=poly(f.ids,'solid-face '+shade);
+  }
+  for(const f of faces)for(let k=0;k<f.ids.length;k++){
+    const a=f.ids[k],b=f.ids[(k+1)%f.ids.length],id=[a,b].sort((a,b)=>a-b).join(':');
+    const old=edges.get(id);edges.set(id,{a,b,visible:(old?.visible||false)||f.facing>1e-8});
+  }
+  for(const e of edges.values())if(!e.visible)svg+=line([e.a,e.b],'solid-hidden');
+  for(const e of edges.values())if(e.visible)svg+=line([e.a,e.b],'solid-edge');
+  // Il tetraedro regolare si distingue dalla piramide triangolare
+  // generica perché tutti e sei gli spigoli sono congruenti.
+  if(!card.part&&card.shape==='tetrahedron')for(const e of edges.values()){
+    const [ax,ay]=screen(vertices[e.a]),[bx,by]=screen(vertices[e.b]);
+    const d=Math.hypot(bx-ax,by-ay),ux=(bx-ax)/d,uy=(by-ay)/d,mx=(ax+bx)/2,my=(ay+by)/2;
+    svg+='<line class="solid-base-mark" x1="'+(mx-4*uy).toFixed(2)+'" y1="'+(my+4*ux).toFixed(2)+'" x2="'+(mx+4*uy).toFixed(2)+'" y2="'+(my-4*ux).toFixed(2)+'"/>';
+  }
+  if(card.key==='face')svg+=poly(face.ids,'solid-accent-face solid-accent-boundary');
+  if(card.key==='edge'){
+    const length=e=>{const [ax,ay]=screen(vertices[e.a]),[bx,by]=screen(vertices[e.b]);return Math.hypot(bx-ax,by-ay)};
+    const edge=[...edges.values()].filter(e=>e.visible).sort((a,b)=>length(b)-length(a))[0];
+    svg+=line([edge.a,edge.b],'solid-accent-line');
+  }
+  if(card.key==='vertex'){
+    const i=vertices.reduce((best,p,i)=>platonicDot(p,view)>platonicDot(vertices[best],view)?i:best,0);
+    const [x,y]=screen(vertices[i]);
+    svg+='<circle class="solid-accent-point" cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="6"/>';
+  }
+  const dense=card.shape==='icosahedron'||card.shape==='dodecahedron';
+  return '<svg class="solid-svg'+(dense?' platonic-dense':'')+'" viewBox="0 0 360 240" role="img" aria-label="Solido geometrico da riconoscere">'+svg+'</svg>';
+}
 const SOLID_PARTS={vertex:'Vertice',edge:'Spigolo',face:'Faccia laterale',base:'Base',height:'Altezza',apothem:'Apotema'};
 function solidCatalog(){
   const names=[],parts=[];
   for(const [shape,model] of Object.entries(SOLID_MODELS)){
     names.push({id:shape+':name',shape,answer:model.name,part:false});
-    const keys=model.type==='prism'?['vertex','edge','face','base','height']:
+    const keys=model.type==='platonic'?['vertex','edge','face']:
+      model.type==='prism'?['vertex','edge','face','base','height']:
       model.type==='pyramid'?['vertex','edge','face','base','height','apothem']:
       model.type==='cylinder'?['base','height']:['vertex','base','height','apothem'];
-    for(const key of keys)parts.push({id:shape+':'+key,shape,key,answer:SOLID_PARTS[key],part:true});
+    for(const key of keys)parts.push({id:shape+':'+key,shape,key,answer:model.type==='platonic'&&key==='face'?'Faccia':SOLID_PARTS[key],part:true});
   }
   return {names,parts};
 }
 function solidDrawing(card){
   const m=SOLID_MODELS[card.shape],key=card.key,h=m.h;
+  if(m.type==='platonic')return solidPlatonicDrawing(card);
   const azDegrees={rhombus:14,parallelogram:19,trapezoid:6,triangle:44,rightTriangle:20,pentagon:23,hexagon:16}[m.base]||34;
   const az=azDegrees*Math.PI/180,el=(m.base&&m.base!=='square'&&m.base!=='rectangle'?40:34)*Math.PI/180,ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);
   const view=[sa*ce,-ca*ce,se];
@@ -573,12 +673,12 @@ function solidDrawing(card){
 }
 function buildSolidRecognitionPlan(){
   const {names,parts}=solidCatalog(),picked=[],used=new Set();
-  // Cinque nomi: in ogni gara compaiono scatole, prismi, piramidi e solidi di rotazione.
-  for(const group of ['box','prism','pyramid','round']){
+  // Cinque nomi, uno per ciascuna famiglia: parallelepipedi, prismi,
+  // piramidi, solidi di rotazione e nuovi solidi platonici.
+  for(const group of ['box','prism','pyramid','round','platonic']){
     const card=pick(names.filter(c=>SOLID_MODELS[c.shape].group===group));
     picked.push(card);used.add(card.shape);
   }
-  const fifth=pick(names.filter(c=>!used.has(c.shape)&&!picked.some(p=>p.answer===c.answer)));picked.push(fifth);used.add(fifth.shape);
   // Cinque parti di tipo diverso, su modelli non ancora comparsi. I tipi più
   // vincolati (apotema) vengono assegnati prima; l'ordine finale è casuale.
   const partKeys=shuffled(Object.keys(SOLID_PARTS)).slice(0,5);
@@ -591,7 +691,7 @@ function buildSolidRecognitionPlan(){
   }
   return shuffled(picked).map(card=>({
     id:card.id,card,html:'<span class="geo-question-title">Come si chiama?</span>',
-    hint:card.part?'Nomina la parte evidenziata in arancione.':'Nomina il solido, specificando la base per prismi e piramidi.',
+    hint:card.part?'Nomina la parte evidenziata in arancione.':SOLID_MODELS[card.shape].group==='platonic'?'Nomina il solido.':'Nomina il solido, specificando la base per prismi e piramidi.',
     speak:'Come si chiama?',oral:true,geometry:true,teacherFormula:true,correctText:card.answer,solution:card.answer,svg:solidDrawing(card)
   }));
 }

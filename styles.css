@@ -232,6 +232,7 @@ html[data-theme="dark"] .solid-svg{--solid-accent:#ffb447}
 .solid-edge,.solid-hidden,.solid-right,.solid-guide,.solid-accent-line,.solid-accent-outline,.solid-accent-boundary{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .solid-edge{stroke:var(--ink);stroke-width:2.5}
 .solid-hidden,.solid-guide{stroke:var(--muted);stroke-width:1.55;stroke-dasharray:5 5}
+.platonic-dense .solid-hidden{opacity:.52;stroke-width:1.3}
 .solid-right{stroke:var(--muted);stroke-width:1.5}
 .solid-center{fill:var(--solid-accent)}
 .solid-accent-face{fill:var(--solid-accent);fill-opacity:.38}
