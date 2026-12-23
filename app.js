@@ -61,9 +61,11 @@ const DISCIPLINES={
     {label:'Livello 2',thresholds:[6,14,20],warningWaits:[8,6,2],speedPenalties:[0,1,3],p:[10,20,25,50,5,30,60],n:[100,1000,400,10,200,2000,4000,150,300,1500,3000,50,500,30,60]},
     {label:'Livello 3',thresholds:[8,18,25],warningWaits:[10,7,2],speedPenalties:[0,1,3],p:[10,20,25,50,5,30,60,15,30,40,75,90,95,2,1],n:[100,1000,400,10,200,2000,4000,150,300,1500,3000,50,500,30,60,90,900,35,80]}
   ]},
-  segments:{title:'Segmenti',icon:'↔',sub:'Somma e differenza',color:'#d5633b',levels:[
-    {label:'Livello 1',range:[1,10],thresholds:[8,10,15],warningWaits:[2,5,2],speedPenalties:[0,1,3]},
-    {label:'Livello 2',range:[1,20],thresholds:[9,12,16],warningWaits:[3,4,2],speedPenalties:[0,1,3]}
+  segments:{title:'Segmenti',icon:'↔',sub:'Somma, differenza e prodotto',color:'#d5633b',levels:[
+    {label:'Somma e differenza · L1',mode:'difference',number:1,range:[1,10],thresholds:[8,10,15],warningWaits:[2,5,2],speedPenalties:[0,1,3]},
+    {label:'Somma e differenza · L2',mode:'difference',number:2,range:[1,20],thresholds:[9,12,16],warningWaits:[3,4,2],speedPenalties:[0,1,3]},
+    {label:'Somma e prodotto · L1',mode:'product',number:1,recordKey:'product_L1',range:[1,10],thresholds:[8,10,15],warningWaits:[2,5,2],speedPenalties:[0,1,3]},
+    {label:'Somma e prodotto · L2',mode:'product',number:2,recordKey:'product_L2',range:[1,20],thresholds:[9,12,16],warningWaits:[3,4,2],speedPenalties:[0,1,3]}
   ]},
   pythagoras:{title:'Pitagora',icon:'△',sub:'Teorema di Pitagora',color:'#178aa6',oral:true,levels:[
     {label:'Livello 1',thresholds:[10,20,25],warningWaits:[10,5,2],speedPenalties:[0,1,3],hidden:'hyp'},
@@ -107,6 +109,7 @@ const els={
   criteriaModal:$('#criteriaModal'),closeCriteriaBtn:$('#closeCriteriaBtn'),
   primeModal:$('#primeModal'),closePrimeBtn:$('#closePrimeBtn'),
   pmModal:$('#pmModal'),pmForm:$('#pmForm'),pmPreview:$('#pmPreview'),pmRecord:$('#pmRecord'),closePmBtn:$('#closePmBtn'),pmSignBtn:$('#pmSignBtn'),
+  segmentModal:$('#segmentModal'),segmentForm:$('#segmentForm'),segmentRecord:$('#segmentRecord'),closeSegmentBtn:$('#closeSegmentBtn'),
   polygonModal:$('#polygonModal'),polygonForm:$('#polygonForm'),polygonFormulaLevels:$('#polygonFormulaLevels'),polygonRecognitionLevels:$('#polygonRecognitionLevels'),polygonRecord:$('#polygonRecord'),closePolygonBtn:$('#closePolygonBtn'),
   solidModal:$('#solidModal'),solidForm:$('#solidForm'),solidRecord:$('#solidRecord'),closeSolidBtn:$('#closeSolidBtn'),
   infoModal:$('#infoModal'),closeInfoBtn:$('#closeInfoBtn'),
@@ -845,6 +848,11 @@ function renderHome(){
       card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn factor-open ${r?'has-record':''}" data-kind="factor" data-level="0" title="${title}">1–100 · GIOCA</button></div>`;
       els.grid.appendChild(card);return;
     }
+    if(kind==='segments'){
+      const hasRecord=d.levels.some((_,i)=>getRecord(kind,i));
+      card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn segment-open ${hasRecord?'has-record':''}" aria-label="Configura Segmenti">SCEGLI LA PROVA</button></div>`;
+      els.grid.appendChild(card);return;
+    }
     if(kind==='polygons'){
       const hasRecord=['polygonFormulas','polygons'].some(k=>DISCIPLINES[k].levels.some((_,i)=>getRecord(k,i)));
       card.innerHTML=`<div class="disc-head"><div class="disc-icon">${d.icon}</div><div><div class="disc-title">${d.title}</div><div class="disc-sub">${d.sub}</div></div></div><div class="level-row"><button type="button" class="level-btn polygon-open ${hasRecord?'has-record':''}" aria-label="Configura POLIGONI">SCEGLI LA PROVA</button></div>`;
@@ -909,6 +917,17 @@ function refreshPmSetup(){
 }
 function openPmModal(){refreshPmSetup();els.pmModal.classList.remove('hidden')}
 function closePmModal(){els.pmModal.classList.add('hidden')}
+function segmentSelection(){
+  const mode=els.segmentForm.querySelector('input[name="segmentMode"]:checked').value;
+  const number=Number(els.segmentForm.querySelector('input[name="segmentLevel"]:checked').value);
+  return DISCIPLINES.segments.levels.findIndex(lv=>lv.mode===mode&&lv.number===number);
+}
+function refreshSegmentSetup(){
+  const r=getRecord('segments',segmentSelection());
+  els.segmentRecord.textContent=r?`Migliore: ${r.bestScore||0}/10 · velocità ${r.bestSpeed||0}/10${r.bestTime!=null?' · '+fmtTime(r.bestTime):''}`:'Nessun record per questa prova';
+}
+function openSegmentModal(){refreshSegmentSetup();els.segmentModal.classList.remove('hidden')}
+function closeSegmentModal(){els.segmentModal.classList.add('hidden')}
 function polygonSelection(){
   const kind=els.polygonForm.querySelector('input[name="polygonMode"]:checked').value;
   const name=kind==='polygonFormulas'?'polygonFormulaLevel':'polygonRecognitionLevel';
@@ -1008,6 +1027,24 @@ function buildSolidFormulaPlan(lv){
   }));
   return shuffled(pool).slice(0,TOTAL_QUESTIONS);
 }
+// Le coppie non ordinate determinano univocamente somma e differenza,
+// oppure somma e prodotto. Si estrae sempre un insieme di dieci coppie distinte.
+function segmentQuestion(a,b,mode){
+  const sum=a+b,product=mode==='product',second=product?a*b:Math.abs(a-b),letter=product?'P':'D';
+  const answer=[a,b].sort((x,y)=>x-y);
+  return {
+    id:mode+':'+answer.join(':'),
+    html:`<span class="segment-expression"><span>S = ${sum}</span><span>${letter} = ${second}</span></span>`,
+    speak:`La somma vale ${sum}, ${product?'il prodotto':'la differenza'} vale ${second}. ${product?'Quali sono i due numeri?':'Quanto misurano i due segmenti?'}`,
+    answer,correctText:answer.join(' e '),hint:'Scrivi i due valori separati da uno spazio',segments:true
+  };
+}
+function buildSegmentPlan(lv){
+  const [min,max]=lv.range,pool=[];
+  for(let a=min;a<=max;a++)for(let b=a;b<=max;b++)pool.push(segmentQuestion(a,b,lv.mode));
+  if(pool.length<TOTAL_QUESTIONS)throw Error('Catalogo Segmenti insufficiente');
+  return shuffled(pool).slice(0,TOTAL_QUESTIONS);
+}
 function buildQuestion(kind,level){
   const lv=DISCIPLINES[kind].levels[level];
   if(kind==='polygons')return game?.geometryQuestions?.[game.index]||buildGeometryPlan(level)[0];
@@ -1034,9 +1071,7 @@ function buildQuestion(kind,level){
   if(kind==='percent'){
     const p=pick(lv.p),n=pick(lv.n),ans=p*n/100;return {html:`${p}% <span class="of-word">di</span> ${n}`,speak:`${p} per cento di ${n}`,answer:ans,correctText:cleanNumber(ans),hint:'Calcola la percentuale'};
   }
-  if(kind==='segments'){
-    const a=randInt(...lv.range),b=randInt(...lv.range),sum=a+b,diff=Math.abs(a-b);return {html:`S = ${sum} &nbsp; D = ${diff}`,speak:`La somma vale ${sum}, la differenza vale ${diff}. Quanto misurano i due segmenti?`,answer:[a,b].sort((x,y)=>x-y),correctText:`${Math.min(a,b)} e ${Math.max(a,b)}`,hint:'Scrivi i due valori separati da uno spazio',segments:true};
-  }
+  if(kind==='segments')return game?.segmentQuestions?.[game.index]||buildSegmentPlan(lv)[0];
   if(kind==='fractionSums'){
     const n1=randInt(...lv.num),d1=randInt(...lv.den),n2=randInt(...lv.num),d2=randInt(...lv.den);
     const common=lcm(d1,d2),num=n1*(common/d1)+n2*(common/d2),r=reduceFraction(num,common);
@@ -1083,6 +1118,7 @@ function startGame(kind,level){
   cancelPendingQuestionStart();stopQuestionClock();clearWarnings();
   const d=DISCIPLINES[kind],lv=d.levels[level];
   game={kind,level,index:0,correct:0,wrong:0,responseTimes:[],speedPenalty:0,question:null,qStart:0,locked:false,oralFrozen:null,currentWarningLevel:-1,questionReady:false,divPoints:0,divFalsePos:0,divMissed:0,selectedDivisors:new Set(),primePoints:0,primeFalsePos:0,primeMissed:0,selectedPrimeNumbers:new Set()};
+  if(kind==='segments')game.segmentQuestions=buildSegmentPlan(lv);
   if(kind==='polygonFormulas')game.polygonFormulaQuestions=buildPolygonFormulaPlan(lv);
   if(kind==='polygons')game.geometryQuestions=buildGeometryPlan(level);
   const solidRecognition=kind==='solidFormulas'&&lv.mode==='recognition';
@@ -1098,7 +1134,7 @@ function startGame(kind,level){
   els.gameScreen.classList.toggle('pm-game',kind==='plusMinus');
   els.answerForm.classList.toggle('pm-sign-mode',relative);
   els.pmSignBtn.classList.toggle('hidden',!relative);
-  els.answerInput.inputMode=kind==='plusMinus'?'numeric':'decimal';
+  els.answerInput.inputMode=kind==='segments'?'text':kind==='plusMinus'?'numeric':'decimal';
   els.gameTitle.textContent=d.title;els.gameLevel.textContent=kind==='polygonFormulas'?`Formule · L${level+1}`:kind==='polygons'?`Riconoscimento · L${level+1}`:lv.label;
   const rec=getRecord(kind,level);
   const pointMode=kind==='divisibility'||kind==='primeRecognition';
@@ -1125,6 +1161,7 @@ function introFor(kind,level){
   const n=appState.currentAthlete;
   const map={sums:'alleniamo le somme',tables:'ripassiamo le tabelline',multiplications:'affrontiamo le moltiplicazioni',squares:'eleviamo al quadrato',gcd:'calcoliamo il Massimo Comune Divisore',lcm:'calcoliamo il minimo comune multiplo',divisibility:'alleniamo i criteri di divisibilità',primeRecognition:'riconosciamo i numeri primi',percent:'alleniamo le percentuali',segments:'affrontiamo i problemi sui segmenti',pythagoras:'alleniamo il Teorema di Pitagora',polygonFormulas:'ripassiamo le formule dei poligoni',solidFormulas:'ripassiamo le formule dei solidi',fractionSums:'sommiamo le frazioni',fractionProducts:'moltiplichiamo le frazioni'};
   const lv=DISCIPLINES[kind].levels[level];
+  if(kind==='segments')return `${n}, ${lv.mode==='product'?'trova i due numeri interi conoscendo la loro somma e il loro prodotto':'trova le misure dei due segmenti conoscendo somma e differenza'}. Livello ${lv.number}. Iniziamo!`;
   if(kind==='polygons')return `${n}, benvenuto a Poligoni! Livello ${level+1}. ${level===0?'Riconosci il nome della figura.':'Riconosci il nome della figura oppure del segmento evidenziato.'} Rispondi a voce e premi ho risposto. Iniziamo!`;
   if(kind==='solidFormulas')return lv.mode==='recognition'?`${n}, riconosci il solido oppure la parte evidenziata. Rispondi a voce e premi ho risposto. Iniziamo!`:`${n}, ripassiamo le formule delle superfici e dei volumi dei solidi. Iniziamo!`;
   if(kind==='factor')return `${n}, benvenuto a Factor! Scomponi in fattori primi dieci numeri da uno a cento. Quando hai risposto, ferma il cronometro. Iniziamo!`;
@@ -1252,8 +1289,10 @@ function parseAutomaticAnswer(raw,q){
   const s=raw.trim();if(!s)return false;
   if(q.plusMinus){const normalized=s.replace(/−/g,'-');return /^[+-]?\d+$/.test(normalized)&&Number(normalized)===q.answer}
   if(q.segments){
-    const nums=s.replace(/,/g,'.').match(/-?\d+(?:\.\d+)?/g)?.map(Number)||[];
-    if(nums.length<2)return false;const a=nums.slice(0,2).sort((x,y)=>x-y);return a[0]===q.answer[0]&&a[1]===q.answer[1];
+    const m=/^([+-]?\d+)(?:\s+e\s+|\s*[,;]\s*|\s+)([+-]?\d+)$/i.exec(s.replace(/−/g,'-'));
+    if(!m)return false;
+    const a=[Number(m[1]),Number(m[2])].sort((x,y)=>x-y);
+    return a[0]===q.answer[0]&&a[1]===q.answer[1];
   }
   if(q.fractionAnswer){
     const compact=s.replace(/\s+/g,'');
@@ -1414,7 +1453,7 @@ function finishPrimeRecognition(){
   els.resultNextBtn.classList.toggle('hidden',!(passed&&hasNext));
   els.resultModal.classList.remove('hidden');renderHome();
 }
-function hasNextLevel(){return game.kind==='solidFormulas'?false:game.kind==='plusMinus'?DISCIPLINES.plusMinus.levels[game.level].number<3:game.level<DISCIPLINES[game.kind].levels.length-1}
+function hasNextLevel(){return game.kind==='solidFormulas'?false:game.kind==='segments'?DISCIPLINES.segments.levels[game.level].number<2:game.kind==='plusMinus'?DISCIPLINES.plusMinus.levels[game.level].number<3:game.level<DISCIPLINES[game.kind].levels.length-1}
 function finishGame(){
   if(game?.kind==='divisibility'){finishDivisibility();return}
   if(game?.kind==='primeRecognition'){finishPrimeRecognition();return}
@@ -1428,7 +1467,7 @@ function finishGame(){
   const passed=score===10&&speed===10;
   els.resultScore.textContent=score;els.resultTime.textContent=fmtTime(total);els.resultAvg.textContent=fmtTime(avg);els.resultSpeed.textContent=`${speed}/10`;els.resultRecord.textContent=rec.bestTime!=null?fmtTime(rec.bestTime):'—';
   els.resultMascot.src=score===10?'assets/solly/vittoria.png':score>=7?'assets/solly/sorpreso.png':'assets/solly/triste.png';
-  if(passed){els.resultTitle.textContent=newRecord?'Nuovo record!':'Prova superata!';els.resultMessage.textContent=(game.kind==='plusMinus'||game.kind==='factor'||game.kind==='polygons'||game.kind==='polygonFormulas'||game.kind==='solidFormulas')&&!hasNextLevel()?'10/10 e velocità perfetta: prova completata!':'10/10 e velocità perfetta: puoi passare al livello successivo.';tone('win')}
+  if(passed){els.resultTitle.textContent=newRecord?'Nuovo record!':'Prova superata!';els.resultMessage.textContent=(game.kind==='plusMinus'||game.kind==='factor'||game.kind==='polygons'||game.kind==='polygonFormulas'||game.kind==='solidFormulas'||game.kind==='segments')&&!hasNextLevel()?'10/10 e velocità perfetta: prova completata!':'10/10 e velocità perfetta: puoi passare al livello successivo.';tone('win')}
   else if(score===10){els.resultTitle.textContent='Precisione perfetta!';els.resultMessage.textContent='10/10: adesso prova a essere ancora più veloce.'}
   else{els.resultTitle.textContent='Continua ad allenarti!';els.resultMessage.textContent=`Hai totalizzato ${score}/10. Un’altra prova e si riparte.`}
   const hasNext=hasNextLevel();
@@ -1483,7 +1522,7 @@ function toggleTheme(){appState.theme=appState.theme==='dark'?'light':'dark';sav
 function toggleSound(){appState.sound=!appState.sound;saveState();updateSound();if(!appState.sound)speechSynthesis?.cancel?.();else tone('good')}
 async function toggleFullscreen(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch{}}
 
-els.grid.addEventListener('click',e=>{if(Date.now()<suppressLevelClickUntil)return;const pm=e.target.closest('.pm-open');if(pm){openPmModal();return}if(e.target.closest('.polygon-open')){openPolygonModal();return}if(e.target.closest('.solid-open')){openSolidModal();return}const c=e.target.closest('.criteria-btn');if(c){openCriteriaModal();return}const p=e.target.closest('.prime-list-btn');if(p){openPrimeModal();return}const b=e.target.closest('.level-btn');if(b)startGame(b.dataset.kind,Number(b.dataset.level))});
+els.grid.addEventListener('click',e=>{if(Date.now()<suppressLevelClickUntil)return;const pm=e.target.closest('.pm-open');if(pm){openPmModal();return}if(e.target.closest('.segment-open')){openSegmentModal();return}if(e.target.closest('.polygon-open')){openPolygonModal();return}if(e.target.closest('.solid-open')){openSolidModal();return}const c=e.target.closest('.criteria-btn');if(c){openCriteriaModal();return}const p=e.target.closest('.prime-list-btn');if(p){openPrimeModal();return}const b=e.target.closest('.level-btn');if(b)startGame(b.dataset.kind,Number(b.dataset.level))});
 els.grid.addEventListener('pointerdown',beginLongPress);
 els.grid.addEventListener('pointermove',trackLongPress);
 els.grid.addEventListener('pointerup',cancelLongPress);
@@ -1495,6 +1534,10 @@ els.reorderEndBtn.addEventListener('click',()=>moveDisciplineBefore(null));
 els.closeReorderBtn.addEventListener('click',closeReorderModal);
 els.reorderModal.addEventListener('click',e=>{if(e.target===els.reorderModal)closeReorderModal()});
 els.answerForm.addEventListener('submit',e=>{e.preventDefault();submitAutomatic()});
+els.segmentForm.addEventListener('change',refreshSegmentSetup);
+els.segmentForm.addEventListener('submit',e=>{e.preventDefault();const i=segmentSelection();if(i<0)return;closeSegmentModal();startGame('segments',i)});
+els.closeSegmentBtn.addEventListener('click',closeSegmentModal);
+els.segmentModal.addEventListener('click',e=>{if(e.target===els.segmentModal)closeSegmentModal()});
 els.polygonForm.addEventListener('change',refreshPolygonSetup);
 els.polygonForm.addEventListener('submit',e=>{e.preventDefault();const {kind,level}=polygonSelection();if(!DISCIPLINES[kind]?.levels[level])return;closePolygonModal();startGame(kind,level)});
 els.closePolygonBtn.addEventListener('click',closePolygonModal);
